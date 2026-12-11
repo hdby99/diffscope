@@ -69,3 +69,7 @@ The `docs/` folder explains how the app works and how it was built. **No Go expe
 4. [The frontend, file by file](docs/04-frontend.md)
 5. [How it was built, step by step](docs/05-how-it-was-built.md): decisions, and bugs found along the way
 6. [Development guide](docs/06-development.md): running, testing, and a walkthrough of adding a feature
+
+## License
+
+[MIT](LICENSE): free to use, modify and share, including commercially, as long as the copyright notice is kept.
