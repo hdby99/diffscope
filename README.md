@@ -2,7 +2,24 @@
 
 A **read-only** desktop code viewer for your local folders. Browse a file tree, read code with syntax highlighting, search across everything, and review your uncommitted git changes side by side. Nothing in the app can modify your files or your repositories.
 
+![Diffscope showing a side-by-side diff of an unstaged change, with the Changes panel listing staged and unstaged files](docs/screenshots/02-diff.png)
+
+**[Download the latest release](https://github.com/hdby99/diffscope/releases/latest)** (macOS 12+, Apple Silicon and Intel)
+
 Built with **Go** (backend) + **Svelte** (frontend) using **[Wails v3](https://v3.wails.io)**, which turns the two into one small native app (about 12 MB on macOS). It's designed to feel like a Mac app: a translucent sidebar, your System Settings accent colour, native scrollbars and an Xcode-style dark code theme.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/01-code.png" alt="Code view with the file tree; changed files are marked in orange"><br><sub><b>Read code</b>: file tree with git status, Xcode-style highlighting</sub></td>
+    <td width="50%"><img src="docs/screenshots/03-search.png" alt="Search results grouped by file, with the match highlighted in the editor"><br><sub><b>Search everything</b>: results stream in, grouped by file</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/04-quick-open.png" alt="Quick Open panel fuzzy-matching file names"><br><sub><b>Quick Open</b> (⌘P): jump to any file by typing part of its name</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/05-welcome.png" alt="Welcome screen with the Diffscope icon, tagline and Open Folder button" width="80%"><br><sub><b>Welcome screen</b>: open a folder or a recent workspace</sub></td>
+  </tr>
+</table>
 
 ## Features
 

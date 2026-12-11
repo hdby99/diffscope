@@ -104,6 +104,18 @@ wails3 task package
 
 macOS caches app icons. If the Dock still shows the old one, run `touch bin/diffscope.app`.
 
+### Updating the README screenshots
+
+The images in `docs/screenshots/` are captured from the real UI (server mode) with headless Chrome, then framed as macOS windows:
+
+```bash
+cd docs/screenshots/tools && npm install puppeteer-core sharp
+# start a demo workspace on port 8766 (see "Testing in a browser" above), then:
+node capture.js ./raw && node frame.js ./raw ..
+```
+
+`capture.js` clicks through the app (tree, diff, search, Quick Open, welcome) and waits for syntax highlighting before each shot. `frame.js` adds rounded corners, the window buttons and a shadow. Use a demo folder whose path you don't mind showing.
+
 ## Rules this codebase follows
 
 - **Read-only.** Never add a backend method that writes to a workspace folder. If you need a new git command, add it to the allowlist in `internal/gitexec` *only* if it can't modify the repository.

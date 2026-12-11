@@ -4,3 +4,5 @@ bin
 frontend/dist
 frontend/node_modules
 build/appicon-src/node_modules
+docs/screenshots/tools/node_modules
+docs/screenshots/tools/raw
