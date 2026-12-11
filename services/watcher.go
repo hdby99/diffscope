@@ -188,6 +188,14 @@ func (s *WatcherService) handle(ev fsnotify.Event) {
 			s.mu.Unlock()
 		}
 		s.queue(root.ID, rel, true, root.RepoID)
+		// The file may also belong to a repository nested inside this root.
+		if root.RepoID == "" {
+			for _, repo := range s.state.Repos() {
+				if pathguard.Within(repo.Top, ev.Name) {
+					s.queue("", "", false, repo.ID)
+				}
+			}
+		}
 	}
 }
 

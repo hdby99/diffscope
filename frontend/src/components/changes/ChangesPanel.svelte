@@ -45,7 +45,7 @@
     return out
   })
 
-  const nonGitRoots = $derived((workspace.current?.roots ?? []).filter((r) => !r.missing && !r.repoId))
+  const nonGitRoots = $derived((workspace.current?.roots ?? []).filter((r) => !r.missing && !r.repoId && !git.repos.some((repo) => repo.rootIds?.includes(r.id))))
   const activeId = $derived(editor.active?.id)
 </script>
 

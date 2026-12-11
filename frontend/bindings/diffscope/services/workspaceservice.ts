@@ -9,7 +9,7 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
+import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Create } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -23,14 +23,18 @@ import * as $models from "./models.js";
  * AddFolder adds a folder to the open workspace.
  */
 export function AddFolder(path: string): $CancellablePromise<$models.Workspace | null> {
-    return $Call.ByID(3299867122, path);
+    return $Call.ByID(3299867122, path).then(($result: any) => {
+        return $$createType1($result);
+    });
 }
 
 /**
  * AddFolderFromPicker asks for a folder and adds it to the open workspace.
  */
 export function AddFolderFromPicker(): $CancellablePromise<$models.Workspace | null> {
-    return $Call.ByID(4146973996);
+    return $Call.ByID(4146973996).then(($result: any) => {
+        return $$createType1($result);
+    });
 }
 
 /**
@@ -43,8 +47,10 @@ export function Close(): $CancellablePromise<void> {
 /**
  * Create makes a new workspace from folders and opens it.
  */
-export function Create(folders: string[] | null): $CancellablePromise<$models.Workspace | null> {
-    return $Call.ByID(3442752791, folders);
+export function Create(folders: string[]): $CancellablePromise<$models.Workspace | null> {
+    return $Call.ByID(3442752791, folders).then(($result: any) => {
+        return $$createType1($result);
+    });
 }
 
 /**
@@ -52,14 +58,18 @@ export function Create(folders: string[] | null): $CancellablePromise<$models.Wo
  * Returns null if you cancel the dialog.
  */
 export function CreateFromPicker(): $CancellablePromise<$models.Workspace | null> {
-    return $Call.ByID(607688265);
+    return $Call.ByID(607688265).then(($result: any) => {
+        return $$createType1($result);
+    });
 }
 
 /**
  * Current returns the open workspace, or null if none is open.
  */
 export function Current(): $CancellablePromise<$models.Workspace | null> {
-    return $Call.ByID(266492608);
+    return $Call.ByID(266492608).then(($result: any) => {
+        return $$createType1($result);
+    });
 }
 
 /**
@@ -73,22 +83,28 @@ export function Delete(id: string): $CancellablePromise<void> {
 /**
  * List returns all saved workspaces, most recently opened first.
  */
-export function List(): $CancellablePromise<$models.WorkspaceSummary[] | null> {
-    return $Call.ByID(3297051319);
+export function List(): $CancellablePromise<$models.WorkspaceSummary[]> {
+    return $Call.ByID(3297051319).then(($result: any) => {
+        return $$createType3($result);
+    });
 }
 
 /**
  * Open switches to a saved workspace.
  */
 export function Open(id: string): $CancellablePromise<$models.Workspace | null> {
-    return $Call.ByID(1560216467, id);
+    return $Call.ByID(1560216467, id).then(($result: any) => {
+        return $$createType1($result);
+    });
 }
 
 /**
  * RemoveFolder removes a root from the open workspace (not from disk).
  */
 export function RemoveFolder(rootID: string): $CancellablePromise<$models.Workspace | null> {
-    return $Call.ByID(1286367959, rootID);
+    return $Call.ByID(1286367959, rootID).then(($result: any) => {
+        return $$createType1($result);
+    });
 }
 
 /**
@@ -106,3 +122,9 @@ export function Rename(id: string, name: string): $CancellablePromise<void> {
 export function SaveUIState(ui: store$0.UIState): $CancellablePromise<void> {
     return $Call.ByID(1714471041, ui);
 }
+
+// Private type creation functions
+const $$createType0 = $models.Workspace.createFrom;
+const $$createType1 = $Create.Nullable($$createType0);
+const $$createType2 = $models.WorkspaceSummary.createFrom;
+const $$createType3 = $Create.Array($$createType2);

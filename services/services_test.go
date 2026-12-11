@@ -368,3 +368,47 @@ func TestGlobs(t *testing.T) {
 		}
 	}
 }
+
+func TestNestedReposInPlainFolder(t *testing.T) {
+	parent, _ := filepath.EvalSymlinks(t.TempDir())
+	mk := func(rel, file, body string) string {
+		dir := filepath.Join(parent, rel)
+		os.MkdirAll(dir, 0o755)
+		git(t, dir, "init", "-q", "-b", "main")
+		writeFile(t, filepath.Join(dir, file), "v1\n")
+		git(t, dir, "add", ".")
+		git(t, dir, "commit", "-q", "-m", "init")
+		writeFile(t, filepath.Join(dir, file), body)
+		return dir
+	}
+	mk("api", "server.go", "v2\n")
+	mk("clients/web", "app.ts", "v2\n")
+	mk("tools/node_modules/dep", "index.js", "v2\n") // must be skipped
+	writeFile(t, filepath.Join(parent, "notes.txt"), "not in any repo\n")
+
+	ws, state := newServices(t, &recorder{})
+	w, err := ws.Create([]string{parent})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w.Roots[0].RepoID != "" {
+		t.Fatal("the parent folder itself is not a repository")
+	}
+	st := NewGitService(state).Status()
+	if len(st) != 2 {
+		t.Fatalf("want 2 nested repos (node_modules skipped), got %d: %+v", len(st), st)
+	}
+	want := map[string]string{"api": "api/server.go", "web": "clients/web/app.ts"}
+	for _, r := range st {
+		if len(r.RootIDs) != 1 || r.RootIDs[0] != w.Roots[0].ID {
+			t.Fatalf("%s should belong to the parent root: %+v", r.Name, r.RootIDs)
+		}
+		if len(r.Unstaged) != 1 || r.Unstaged[0].RootPath != want[r.Name] {
+			t.Fatalf("%s: change should map into the tree as %s, got %+v", r.Name, want[r.Name], r.Unstaged)
+		}
+		dp, err := NewGitService(state).DiffPair(r.RepoID, r.Unstaged[0], "unstaged")
+		if err != nil || dp.Original != "v1\n" || dp.Modified != "v2\n" {
+			t.Fatalf("%s diff: %+v %v", r.Name, dp, err)
+		}
+	}
+}

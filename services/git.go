@@ -39,6 +39,7 @@ type FileChange struct {
 type RepoStatus struct {
 	RepoID    string       `json:"repoId"`
 	Name      string       `json:"name"`
+	RootIDs   []string     `json:"rootIds"` // workspace roots this repo's files appear under
 	Top       string       `json:"top"`
 	Branch    string       `json:"branch"`
 	Ahead     int          `json:"ahead"`
@@ -80,7 +81,7 @@ func (g *GitService) RepoStatus(repoID string) (RepoStatus, error) {
 }
 
 func (g *GitService) repoStatus(repo *Repo) RepoStatus {
-	rs := RepoStatus{RepoID: repo.ID, Name: repo.Name, Top: repo.Top}
+	rs := RepoStatus{RepoID: repo.ID, Name: repo.Name, Top: repo.Top, RootIDs: append([]string{}, repo.RootIDs...)}
 	// --porcelain=v2 is git's stable, machine-readable format. -z separates
 	// entries with NUL bytes so file names with spaces/newlines are safe.
 	args := []string{"--literal-pathspecs", "status", "--porcelain=v2", "-z", "--branch", "--untracked-files=all"}
@@ -201,8 +202,10 @@ func readWorkingFile(top, rel string) ([]byte, error) {
 func (g *GitService) rootsIn(repo *Repo) []Root {
 	var out []Root
 	for _, r := range g.state.Roots() {
-		if r.RepoID == repo.ID {
-			out = append(out, r)
+		for _, id := range repo.RootIDs {
+			if r.ID == id {
+				out = append(out, r)
+			}
 		}
 	}
 	// Longest path first, so the most specific root wins for nested roots.

@@ -14,6 +14,7 @@ import (
 	"context"
 	"crypto/sha1"
 	"encoding/hex"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -21,6 +22,7 @@ import (
 
 	"diffscope/internal/gitexec"
 	"diffscope/internal/ignore"
+	"diffscope/internal/pathguard"
 	"diffscope/internal/store"
 )
 
@@ -48,6 +50,9 @@ type Repo struct {
 	Top    string   // the repository's top folder
 	GitDir string   // its .git folder
 	Scope  []string // sub-folders to limit status to; empty = whole repo
+	// RootIDs are the workspace roots this repo's files appear under: the
+	// root(s) inside the repo, or the root folder that contains the repo.
+	RootIDs []string
 
 	wholeRepo bool
 }
@@ -159,6 +164,19 @@ func (s *State) set(ctx context.Context, ws *Workspace) {
 				}
 				r.RepoID = id
 				repo.addScope(top, r.Path)
+				repo.addRoot(r.ID)
+			} else {
+				// The folder isn't inside a repository, but it may contain
+				// some (e.g. ~/code holding several projects).
+				for _, nested := range findNestedRepos(ctx, r.Path) {
+					id := hashID("g_", nested.top)
+					repo, ok := repos[id]
+					if !ok {
+						repo = &Repo{ID: id, Name: filepath.Base(nested.top), Top: nested.top, GitDir: nested.gitDir, wholeRepo: true}
+						repos[id] = repo
+					}
+					repo.addRoot(r.ID)
+				}
 			}
 			matchers[r.ID] = ignore.New(r.Path, top, gitDir)
 		}
@@ -166,6 +184,67 @@ func (s *State) set(ctx context.Context, ws *Workspace) {
 	s.mu.Lock()
 	s.ws, s.repos, s.matchers = ws, repos, matchers
 	s.mu.Unlock()
+}
+
+func (r *Repo) addRoot(rootID string) {
+	for _, id := range r.RootIDs {
+		if id == rootID {
+			return
+		}
+	}
+	r.RootIDs = append(r.RootIDs, rootID)
+}
+
+// Limits for finding repositories inside a folder that isn't one itself.
+const (
+	nestedMaxDepth = 4
+	nestedMaxRepos = 64
+	nestedMaxDirs  = 20_000
+)
+
+// nestedSkip are folder names never searched for repositories (big, generated or tool folders).
+var nestedSkip = map[string]bool{
+	"node_modules": true, "vendor": true, "dist": true, "build": true, "target": true,
+	"Library": true, "Pods": true, "DerivedData": true, "venv": true, ".venv": true, "__pycache__": true,
+}
+
+type nestedRepo struct{ top, gitDir string }
+
+// findNestedRepos looks for git repositories inside dir, a few levels deep.
+// A folder containing ".git" (a folder, or a file for worktrees/submodules)
+// is a repository; we don't look further inside it.
+func findNestedRepos(ctx context.Context, dir string) []nestedRepo {
+	var out []nestedRepo
+	seen := 0
+	var walk func(path string, depth int)
+	walk = func(path string, depth int) {
+		if depth > nestedMaxDepth || len(out) >= nestedMaxRepos || seen >= nestedMaxDirs || ctx.Err() != nil {
+			return
+		}
+		seen++
+		entries, err := os.ReadDir(path)
+		if err != nil {
+			return
+		}
+		for _, e := range entries {
+			if e.Name() == ".git" {
+				if top, gitDir := discoverRepo(ctx, path); top != "" && pathguard.Within(dir, top) {
+					out = append(out, nestedRepo{top, gitDir})
+				}
+				return
+			}
+		}
+		for _, e := range entries {
+			name := e.Name()
+			if !e.IsDir() || strings.HasPrefix(name, ".") || nestedSkip[name] {
+				continue
+			}
+			walk(filepath.Join(path, name), depth+1)
+		}
+	}
+	walk(dir, 0)
+	sort.Slice(out, func(i, j int) bool { return out[i].top < out[j].top })
+	return out
 }
 
 // addScope records which part of the repo a root covers. If any root is the

@@ -6,4 +6,27 @@
 // @ts-ignore: Unused imports
 import { Create as $Create } from "@wailsio/runtime";
 
-Object.freeze($Create.Events);
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as services$0 from "../../../../../diffscope/services/models.js";
+
+function configure() {
+    Object.freeze(Object.assign($Create.Events, {
+        "fs:changed": $$createType0,
+        "git:changed": $$createType1,
+        "search:done": $$createType2,
+        "search:error": $$createType3,
+        "search:results": $$createType4,
+        "workspace:changed": $$createType5,
+    }));
+}
+
+// Private type creation functions
+const $$createType0 = services$0.FsChangedEvent.createFrom;
+const $$createType1 = services$0.GitChangedEvent.createFrom;
+const $$createType2 = services$0.SearchDone.createFrom;
+const $$createType3 = services$0.SearchError.createFrom;
+const $$createType4 = services$0.SearchBatch.createFrom;
+const $$createType5 = services$0.WorkspaceChangedEvent.createFrom;
+
+configure();
