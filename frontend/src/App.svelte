@@ -1,0 +1,104 @@
+<!--
+  App: the root component. It
+   1. loads the current workspace when the app starts,
+   2. listens for backend events (files changed, git changed) and passes
+      them on to the right stores,
+   3. resets the stores when you switch workspace, and
+   4. saves open tabs, scroll positions and sidebar state (debounced) so they
+      come back next time.
+-->
+<script lang="ts">
+  import { onMount, untrack } from 'svelte'
+  import AppShell from './components/shell/AppShell.svelte'
+  import Welcome from './components/shell/Welcome.svelte'
+  import WorkspaceSwitcher from './components/shell/WorkspaceSwitcher.svelte'
+  import { WorkspaceService, Ev, on, fileKey, type FsChangedEvent, type GitChangedEvent } from './lib/api'
+  import { workspace } from './stores/workspace.svelte'
+  import { tree } from './stores/tree.svelte'
+  import { editor } from './stores/editor.svelte'
+  import { git } from './stores/git.svelte'
+  import { search } from './stores/search.svelte'
+  import { layout, type SidebarTab } from './stores/layout.svelte'
+
+  let quickOpenFiles = $state<unknown[] | null>(null)
+
+  onMount(() => {
+    void workspace.init()
+    search.init()
+
+    const offFs = on<FsChangedEvent>(Ev.FsChanged, (ev) => {
+      tree.onFsChanged(ev)
+      const open = new Set(editor.tabs.map((t) => (t.kind === 'file' ? fileKey(t.rootId, t.path) : '')))
+      for (const ch of ev.changes ?? []) for (const f of ch.files ?? []) if (open.has(fileKey(ch.rootId, f))) editor.bumpFile(ch.rootId, f)
+      quickOpenFiles = null // file list may be out of date
+    })
+    const offGit = on<GitChangedEvent>(Ev.GitChanged, (ev) => {
+      void git.refresh(ev.repoIds ?? [])
+      for (const id of ev.repoIds ?? []) editor.bumpRepo(id)
+    })
+    // Big repos aren't watched everywhere (see WatcherService), so also refresh
+    // git status whenever you come back to the window.
+    const onFocus = () => {
+      if (!workspace.current) return
+      void git.refresh()
+      for (const t of editor.tabs) if (t.kind === 'diff') editor.bumpRepo(t.repoId)
+    }
+    window.addEventListener('focus', onFocus)
+    return () => {
+      offFs()
+      offGit()
+      window.removeEventListener('focus', onFocus)
+    }
+  })
+
+  // React to the workspace being opened, switched, closed, or its folders changing.
+  let lastId: string | undefined
+  $effect(() => {
+    const ws = workspace.current
+    untrack(() => {
+      const switched = ws?.id !== lastId
+      lastId = ws?.id
+      tree.setRoots(ws?.roots ?? [], switched)
+      if (switched) {
+        editor.restore(ws)
+        layout.sidebarTab = (ws?.ui?.sidebarTab as SidebarTab) || 'files'
+        layout.sidebarWidth = ws?.ui?.sidebarWidth || 280
+        search.reset()
+        git.clear()
+      } else {
+        const roots = ws?.roots ?? []
+        editor.pruneRoots(new Set(roots.map((r) => r.id)), new Set(roots.map((r) => r.repoId).filter(Boolean)))
+      }
+      quickOpenFiles = null
+      if (ws) void git.refresh()
+    })
+  })
+
+  // Auto-save the UI state ~0.5 s after it changes (the backend adds its own
+  // ~1 s delay before writing to disk).
+  let saveTimer: ReturnType<typeof setTimeout> | undefined
+  let lastSaved = ''
+  $effect(() => {
+    const ws = workspace.current
+    if (!ws) return
+    const ui = { sidebarTab: layout.sidebarTab, sidebarWidth: Math.round(layout.sidebarWidth), ...editor.snapshot() }
+    const json = JSON.stringify(ui)
+    if (json === lastSaved) return
+    clearTimeout(saveTimer)
+    const id = ws.id
+    saveTimer = setTimeout(() => {
+      if (workspace.current?.id !== id) return // switched meanwhile: don't save into the wrong workspace
+      lastSaved = json
+      void WorkspaceService.SaveUIState(ui)
+    }, 500)
+  })
+</script>
+
+{#if !workspace.ready}
+  <div></div>
+{:else if workspace.current}
+  <AppShell bind:quickOpenFiles />
+{:else}
+  <Welcome />
+  {#if layout.switcher}<WorkspaceSwitcher />{/if}
+{/if}

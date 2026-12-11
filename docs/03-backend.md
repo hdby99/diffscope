@@ -1,0 +1,170 @@
+# 3. The backend, file by file
+
+All Go code lives in three places:
+
+```
+main.go          entry point: wires everything together and starts Wails
+services/        the five services the frontend can call, plus shared state and events
+internal/        small helper packages the services use (not visible to the frontend)
+```
+
+## `main.go`: the entry point
+
+[main.go](../main.go) does four things, in order:
+
+1. **Opens the store** (`store.Open`) at `<settings folder>/Diffscope/workspaces.json`, or in `$DIFFSCOPE_CONFIG_DIR` if that's set.
+2. **Creates the shared `State`** and the five services, handing each one what it needs. This is "dependency injection" done by hand: no framework, just function arguments.
+3. **Creates the Wails app** with `application.New`, listing the services. Wails inspects them, exposes their exported methods to the frontend, and calls their optional `ServiceStartup` / `ServiceShutdown` hooks.
+4. **Opens a window** and calls `app.Run()`, which blocks until you quit.
+
+The built frontend is embedded into the binary with `//go:embed all:frontend/dist`.
+
+---
+
+## `services/`: what the frontend can call
+
+### `state.go`: shared state
+
+`State` holds the open workspace, its repositories and each root's ignore rules. Every service gets a pointer to the same `State`. A `sync.RWMutex` protects it, because Wails may run several frontend calls at the same time on different goroutines.
+
+Important pieces:
+
+- **`State.set(ctx, ws)`** is called when a workspace opens. For each root it runs `git rev-parse --show-toplevel --absolute-git-dir` to find the repository (if any). Roots in the same repository are grouped into one `Repo`. If a root is a *sub-folder* of a repository, that sub-folder is recorded in `Repo.Scope`, so `git status` only reports changes inside your workspace.
+- **`hashID(prefix, path)`** makes stable IDs: `r_…` for roots, `g_…` for repositories.
+- **`labelRoots`** names roots after their folder. If two roots share a name (`work/api` and `personal/api`), it keeps adding parent folder names until every label is unique.
+
+### `events.go`: event names and payloads
+
+Declares the event names (`fs:changed`, …) and their payload structs, and registers them with `application.RegisterEvent` in `init()`. Registering lets `wails3 generate bindings` produce typed event payloads for TypeScript.
+
+`Emitter` is just `func(name string, data any)`. In the real app it's `WailsEmitter`; in tests it's a recorder that stores events in a slice, so tests can check what was sent.
+
+### `workspace.go`: WorkspaceService
+
+Opens, switches, renames and deletes workspaces. Methods the frontend calls:
+
+| Method | What it does |
+|---|---|
+| `Current()` | the open workspace, or null |
+| `List()` | saved workspaces for "Recent workspaces", newest first, with missing folders flagged |
+| `Open(id)` | switch to a saved workspace |
+| `CreateFromPicker()` | native "choose folder" dialog → new workspace with that folder |
+| `Create(folders)` | new workspace from a list of paths |
+| `Close()` | back to the welcome screen |
+| `Rename(id, name)` | empty name = go back to the automatic name (first folder's name) |
+| `Delete(id)` | forget a saved workspace; **never touches folders** |
+| `AddFolderFromPicker()`, `AddFolder(path)`, `RemoveFolder(rootId)` | change the open workspace's folders |
+| `SaveUIState(ui)` | remember open tabs, scroll positions, sidebar tab and width |
+
+Every change goes through the private `activate` function, which:
+
+1. updates `lastOpened` and `lastWorkspaceId` in the store,
+2. builds the `Workspace` (marking folders that no longer exist as `missing`, instead of failing),
+3. calls `State.set` (git discovery),
+4. tells the watcher to follow the new folders, and
+5. emits `workspace:changed`.
+
+`ServiceStartup` reopens the last workspace on launch. `ServiceShutdown` calls `store.Flush()`, so changes from the last second before quitting are saved.
+
+### `files.go`: FileService
+
+| Method | What it does |
+|---|---|
+| `ListDir(rootId, path, includeIgnored)` | one folder's contents: folders first, then files, A→Z, ignored entries hidden unless asked |
+| `ReadFile(rootId, path)` | file content for the viewer |
+| `ListAllFiles()` | every non-ignored file in every root, for Quick Open |
+
+`ReadFile` reads **at most 10 MB + 1 byte**. If it got more, the file is cut at the last full line and marked `truncated`. If the first 8 KB contain a zero byte, it's marked `isBinary` and no content is sent. Text that isn't valid UTF-8 is decoded as Latin-1 (every byte becomes one character), so odd files still open.
+
+`ListAllFiles` uses `git ls-files -c -o --exclude-standard` when the root is in a repository: git keeps an index of tracked files, so this takes milliseconds even for 100,000 files. Otherwise it walks the folder, skipping ignored ones.
+
+### `git.go`: GitService
+
+| Method | What it does |
+|---|---|
+| `Status()` | status of every repository in the workspace |
+| `RepoStatus(repoId)` | status of one repository (used after a `git:changed` event) |
+| `DiffPair(repoId, change, mode)` | the "before" and "after" text for the diff view |
+
+**Status** runs:
+
+```
+git --literal-pathspecs status --porcelain=v2 -z --branch --untracked-files=all [-- <scope>...]
+```
+
+- `--porcelain=v2` is git's stable, machine-readable format.
+- `-z` separates entries with zero bytes, so file names with spaces or even newlines are safe.
+
+`ParseStatus` reads it line by line. Each changed file has a two-letter `XY` code: **X is the staged status, Y the unstaged status**, and `.` means unchanged. So `MM` appears in both lists, `M.` only under Staged and `.M` only under Changes. Each change is then matched to the root it lives in (`locate`), so clicking it can open the right file.
+
+**Diffs** never parse `git diff` output. Instead we fetch the two complete versions of the file and let CodeMirror compute the differences:
+
+| Mode | Left side | Right side |
+|---|---|---|
+| staged | `git cat-file --filters HEAD:<path>` (last commit) | `git cat-file --filters :<path>` (staged copy) |
+| unstaged | `git cat-file --filters :<path>` (staged copy) | the file on disk |
+
+`--filters` applies the same conversions git uses when checking files out (such as line endings), so comparing with the file on disk is fair. Added files have an empty left side and deleted files an empty right side. A renamed file reads its left side from the old name. If git can't find a version (for example, a brand-new repository with no commits), that side is empty.
+
+### `search.go` and `search_engines.go`: SearchService
+
+| Method | What it does |
+|---|---|
+| `Start(query)` | starts a search and returns its ID immediately |
+| `Cancel(id)` | stops it |
+| `Engine()` | `"ripgrep"` or `"built-in"` |
+
+How a search runs (`run` in `search.go`):
+
+```
+Start ─► cancel previous search ─► go run(...)
+                                       │
+          one goroutine per root ──────┤  each calls searchRipgrep or searchNative
+                                       │  and pushes every match into a channel
+                                       ▼
+          collector loop: gather matches, send "search:results" every 50 ms
+          or every 200 matches, then "search:done"
+```
+
+- **ripgrep** (`searchRipgrep`) runs `rg --json …` in the root and reads its output line by line. ripgrep already skips `.gitignore`d and binary files and is extremely fast.
+- **Built-in fallback** (`searchNative`) walks the folder with our ignore matcher and checks files on 8 worker goroutines using Go's `regexp` package.
+- A **cap of 20,000 matches** stops runaway searches (e.g. searching for `e`).
+- Match columns are converted from **bytes** (Go's view of strings) to **UTF-16 code units** (JavaScript's view), so highlighting is correct even after emoji or accented letters. Very long lines are trimmed to about 300 characters around the match for the preview.
+
+### `watcher.go`: WatcherService
+
+Watches the workspace's folders with [fsnotify](https://github.com/fsnotify/fsnotify) and emits `fs:changed` / `git:changed`.
+
+- Operating systems watch **one folder at a time**, so `addTree` adds a watch for every non-ignored folder.
+- **On macOS this is expensive.** fsnotify uses *kqueue*, which needs an open file handle for every file in every watched folder. So we only watch up to a **budget** of folders (1,500 on macOS, 8,000 elsewhere). Past that, a folder is watched once you expand it in the tree (`ExpandDir`).
+- Each repository's `.git` folder is always watched. Anything happening inside it (`git add`, commit, checkout) becomes `git:changed` for that repository.
+- To cover edits in unwatched corners of very large repos, the frontend also refreshes git status whenever the window regains focus.
+- Changes are **debounced**: collected for 250 ms after the last one, then sent as one event. A `git checkout` touching 5,000 files produces one event, not 5,000.
+- A changed `.gitignore` clears the cached ignore rules.
+
+---
+
+## `internal/`: helpers
+
+| Package | Purpose |
+|---|---|
+| [`pathguard`](../internal/pathguard/pathguard.go) | `Resolve(root, rel)` joins a relative path onto a root and refuses anything that escapes it, including through symlinks. Every disk access goes through it. |
+| [`ignore`](../internal/ignore/ignore.go) | `.gitignore` matching. Lazy: a folder's `.gitignore` is read the first time something inside it is checked, then cached. Pattern matching is done by go-git's `gitignore` package. |
+| [`gitexec`](../internal/gitexec/gitexec.go) | Runs `git -C <dir> …` with a 30 s timeout, a 32 MB output cap, `GIT_OPTIONAL_LOCKS=0` (never take git's lock file, since we only read) and `LC_ALL=C` (untranslated output we can parse). **Refuses any sub-command not on the read-only allowlist.** |
+| [`execpath`](../internal/execpath/execpath.go) | Finds `git` and `rg`. Apps launched from the Finder get a tiny `PATH` without Homebrew, so it also checks `/opt/homebrew/bin` and `/usr/local/bin`. |
+| [`textutil`](../internal/textutil/textutil.go) | Binary detection, UTF-8 / Latin-1 decoding, line-ending detection, cutting text at a line boundary. |
+| [`store`](../internal/store/store.go) | `workspaces.json`: load, debounced save (about 1 s after the last change), atomic write (write a temp file, then rename it over the old one), and a `.bak` backup if the file is corrupt, so the app always starts. |
+
+## Tests
+
+```bash
+go test ./...
+```
+
+| File | What it checks |
+|---|---|
+| `internal/pathguard/pathguard_test.go` | `../` escapes, absolute paths, symlinks pointing outside, symlinks pointing inside |
+| `internal/ignore/ignore_test.go` | nested `.gitignore`, negation (`!keep.log`), `.git/info/exclude`, roots inside a repository, folders outside git |
+| `internal/store/store_test.go` | save and reload, debouncing, corrupt-file backup |
+| `internal/textutil/textutil_test.go` | binary detection, decoding, line endings, truncation |
+| `services/services_test.go` | status parsing from recorded git output; **a real temporary git repo** with staged, unstaged, renamed, deleted and untracked files, checking every diff side; ignore rules in the tree and Quick Open; two roots in one repo; labels, rename, missing folders, delete (and that folders survive); both search engines; UTF-16 columns; globs |

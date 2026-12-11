@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=Diffscope
+Comment=A read-only viewer for code and uncommitted changes
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/diffscope %u
+Terminal=false
+Type=Application
+Icon=diffscope
+Categories=Utility;
+StartupWMClass=diffscope
+
+ 
