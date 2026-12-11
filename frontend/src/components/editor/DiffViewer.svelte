@@ -10,7 +10,7 @@
   import { EditorView } from '@codemirror/view'
   import { EditorState } from '@codemirror/state'
   import { MergeView, goToNextChunk, goToPreviousChunk } from '@codemirror/merge'
-  import { viewerExtensions, loadLanguage } from '../../lib/codemirror'
+  import { viewerExtensions, loadLanguage, markFullyChangedLines } from '../../lib/codemirror'
   import { GitService, errorText, type DiffPair } from '../../lib/api'
   import { editor, type DiffTab } from '../../stores/editor.svelte'
   import Icon from '../Icon.svelte'
@@ -76,8 +76,8 @@
 
       if (kind === 'both') {
         merge = new MergeView({
-          a: { doc: dp.original, extensions: ext },
-          b: { doc: dp.modified, extensions: ext },
+          a: { doc: dp.original, extensions: [ext, markFullyChangedLines] },
+          b: { doc: dp.modified, extensions: [ext, markFullyChangedLines] },
           parent: host,
           highlightChanges: true,
           gutter: true,
@@ -179,8 +179,13 @@
   .host :global(.cm-merge-a) { border-right: 0.5px solid var(--border-strong); }
   .host :global(.cm-merge-a .cm-changedLine), .host :global(.cm-deletedChunk) { background-color: rgba(255, 69, 58, 0.11); }
   .host :global(.cm-merge-b .cm-changedLine) { background-color: rgba(48, 209, 88, 0.1); }
-  .host :global(.cm-merge-a .cm-changedText) { background: rgba(255, 69, 58, 0.32); border-radius: 2px; }
-  .host :global(.cm-merge-b .cm-changedText) { background: rgba(48, 209, 88, 0.3); border-radius: 2px; }
+  /* Word-level highlight: only useful on lines that were partly edited. */
+  .host :global(.cm-merge-a .cm-changedText) { background: rgba(255, 69, 58, 0.3); border-radius: 2px; }
+  .host :global(.cm-merge-b .cm-changedText) { background: rgba(48, 209, 88, 0.28); border-radius: 2px; }
+  /* Lines that are entirely new or entirely removed (marked by
+     markFullyChangedLines) get only the soft line tint, so their code keeps
+     its normal syntax colours. */
+  .host :global(.cm-fullyChanged .cm-changedText) { background: none; }
   .host :global(.cm-merge-a .cm-changedLineGutter) { background: var(--sys-red); }
   .host :global(.cm-merge-b .cm-changedLineGutter) { background: var(--sys-green); }
   .host :global(.cm-collapsedLines) { background: var(--bg-chrome); color: var(--text-muted); font-family: var(--font-ui); font-size: 11px; }

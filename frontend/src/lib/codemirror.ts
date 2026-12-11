@@ -5,7 +5,7 @@
 // find-in-file (Cmd/Ctrl+F), go-to-line (Cmd/Ctrl+G), syntax highlighting and
 // the Xcode-style dark theme. EditorState.readOnly blocks typing but still lets you place
 // the cursor, select and copy text.
-import { EditorState, Prec, type Extension } from '@codemirror/state'
+import { EditorState, Prec, RangeSetBuilder, type Extension } from '@codemirror/state'
 import {
   EditorView,
   lineNumbers,
@@ -16,7 +16,12 @@ import {
   rectangularSelection,
   crosshairCursor,
   keymap,
+  Decoration,
+  ViewPlugin,
+  type DecorationSet,
+  type ViewUpdate,
 } from '@codemirror/view'
+import { getChunks } from '@codemirror/merge'
 import { foldGutter, foldKeymap, bracketMatching, LanguageDescription, HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
 import { search, searchKeymap, highlightSelectionMatches, gotoLine } from '@codemirror/search'
@@ -139,3 +144,62 @@ export async function loadLanguage(filename: string): Promise<{ name: string; ex
 
 export const basename = (p: string) => p.slice(p.lastIndexOf('/') + 1)
 export const dirname = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '')
+
+/**
+ * Marks diff lines that are entirely new (or entirely removed) with the class
+ * "cm-fullyChanged", so the diff view can show them with just a soft line
+ * tint instead of a highlight behind every piece of text. Lines that were
+ * only partly edited keep the word-level highlight, which is what shows
+ * exactly what changed.
+ *
+ * @codemirror/merge reports, per chunk, the changed ranges on each side. A
+ * line counts as fully changed when every non-whitespace character in it lies
+ * inside one of those ranges.
+ */
+const fullyChangedLine = Decoration.line({ class: 'cm-fullyChanged' })
+
+function buildFullyChanged(view: EditorView): DecorationSet {
+  const info = getChunks(view.state)
+  const builder = new RangeSetBuilder<Decoration>()
+  if (!info) return builder.finish()
+  const onB = info.side === 'b'
+  const doc = view.state.doc
+  for (const chunk of info.chunks) {
+    const base = onB ? chunk.fromB : chunk.fromA
+    const end = Math.min(onB ? chunk.toB : chunk.toA, doc.length)
+    const ranges = chunk.changes.map((c) => (onB ? [base + c.fromB, base + c.toB] : [base + c.fromA, base + c.toA]))
+    if (end <= base) continue
+    for (let pos = base; pos <= end; ) {
+      const line = doc.lineAt(pos)
+      const text = line.text
+      const start = line.from + (text.length - text.trimStart().length)
+      const stop = line.from + text.trimEnd().length
+      // Blank lines are left alone; everything else must be fully covered.
+      if (stop > start) {
+        let covered = start
+        for (const [from, to] of ranges) if (from <= covered && to > covered) covered = Math.max(covered, to)
+        if (covered >= stop) builder.add(line.from, line.from, fullyChangedLine)
+      }
+      if (line.to + 1 > end || line.number === doc.lines) break
+      pos = line.to + 1
+    }
+  }
+  return builder.finish()
+}
+
+/** Add to both editors of a MergeView (see DiffViewer). */
+export const markFullyChangedLines = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet
+    constructor(view: EditorView) {
+      this.decorations = buildFullyChanged(view)
+    }
+    update(u: ViewUpdate) {
+      // Chunks are computed by the merge view and may arrive after creation.
+      if (u.docChanged || getChunks(u.startState)?.chunks !== getChunks(u.state)?.chunks) {
+        this.decorations = buildFullyChanged(u.view)
+      }
+    }
+  },
+  { decorations: (v) => v.decorations },
+)

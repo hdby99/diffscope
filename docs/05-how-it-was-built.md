@@ -187,6 +187,10 @@ Reported from real use. Diagnosed with a script that scrolls a diff with the mou
 
 A new file has nothing to compare against, so the side-by-side view painted every line green with green text highlights on top. Those files (and deleted ones) now open in a single plain editor with normal syntax colours, a green (or red) edge and a "New file · N lines" label. The merge view also scrolled badly with one empty side, so this fixed that case too.
 
+### Added lines were still hard to read
+
+In a modified file, a block of newly added lines got a green line tint *and* a stronger green box behind every piece of text, which fought the syntax colours. The word-level highlight is only useful on lines that were partly edited. `markFullyChangedLines` (in `lib/codemirror.ts`) reads the changed ranges from `@codemirror/merge` and marks a line as fully changed when every non-whitespace character in it is new (or removed); those lines keep only the soft tint, while partly edited lines keep the word highlight. A CSS-only rule was tried first but couldn't tell "whole new line" from "text added to an existing line", so it hid real edits.
+
 ### Icons
 
 - **Sidebar:** VS Code-style activity icons (two documents, a magnifier with the handle on the left, a three-node branch), drawn as SVG paths in `Icon.svelte`, larger than before.
