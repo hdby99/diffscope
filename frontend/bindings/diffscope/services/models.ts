@@ -3,16 +3,12 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import { Create as $Create } from "@wailsio/runtime";
-
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import * as store$0 from "../internal/store/models.js";
 
 /**
  * DiffPair is the two versions of a file that the side-by-side diff compares.
  */
-export class DiffPair {
+export interface DiffPair {
     "repoId": string;
     "path": string;
     "oldPath"?: string;
@@ -33,47 +29,12 @@ export class DiffPair {
     "modified": string;
     "isBinary": boolean;
     "tooLarge": boolean;
-
-    /** Creates a new DiffPair instance. */
-    constructor($$source: Partial<DiffPair> = {}) {
-        if (!("repoId" in $$source)) {
-            this["repoId"] = "";
-        }
-        if (!("path" in $$source)) {
-            this["path"] = "";
-        }
-        if (!("mode" in $$source)) {
-            this["mode"] = "";
-        }
-        if (!("original" in $$source)) {
-            this["original"] = "";
-        }
-        if (!("modified" in $$source)) {
-            this["modified"] = "";
-        }
-        if (!("isBinary" in $$source)) {
-            this["isBinary"] = false;
-        }
-        if (!("tooLarge" in $$source)) {
-            this["tooLarge"] = false;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new DiffPair instance from a string or object.
-     */
-    static createFrom($$source: any = {}): DiffPair {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new DiffPair($$parsedSource as Partial<DiffPair>);
-    }
 }
 
 /**
  * Entry is one row in the file tree.
  */
-export class Entry {
+export interface Entry {
     "name": string;
 
     /**
@@ -83,41 +44,12 @@ export class Entry {
     "isDir": boolean;
     "size": number;
     "ignored": boolean;
-
-    /** Creates a new Entry instance. */
-    constructor($$source: Partial<Entry> = {}) {
-        if (!("name" in $$source)) {
-            this["name"] = "";
-        }
-        if (!("path" in $$source)) {
-            this["path"] = "";
-        }
-        if (!("isDir" in $$source)) {
-            this["isDir"] = false;
-        }
-        if (!("size" in $$source)) {
-            this["size"] = 0;
-        }
-        if (!("ignored" in $$source)) {
-            this["ignored"] = false;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new Entry instance from a string or object.
-     */
-    static createFrom($$source: any = {}): Entry {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new Entry($$parsedSource as Partial<Entry>);
-    }
 }
 
 /**
  * FileChange is one changed file.
  */
-export class FileChange {
+export interface FileChange {
     /**
      * relative to the repository top
      */
@@ -138,38 +70,12 @@ export class FileChange {
      */
     "rootId": string;
     "rootPath": string;
-
-    /** Creates a new FileChange instance. */
-    constructor($$source: Partial<FileChange> = {}) {
-        if (!("path" in $$source)) {
-            this["path"] = "";
-        }
-        if (!("status" in $$source)) {
-            this["status"] = "";
-        }
-        if (!("rootId" in $$source)) {
-            this["rootId"] = "";
-        }
-        if (!("rootPath" in $$source)) {
-            this["rootPath"] = "";
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new FileChange instance from a string or object.
-     */
-    static createFrom($$source: any = {}): FileChange {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new FileChange($$parsedSource as Partial<FileChange>);
-    }
 }
 
 /**
  * FileContent is what the code viewer shows.
  */
-export class FileContent {
+export interface FileContent {
     "rootId": string;
     "path": string;
     "content": string;
@@ -179,163 +85,40 @@ export class FileContent {
     "size": number;
     "eol": string;
     "modUnixNano": number;
-
-    /** Creates a new FileContent instance. */
-    constructor($$source: Partial<FileContent> = {}) {
-        if (!("rootId" in $$source)) {
-            this["rootId"] = "";
-        }
-        if (!("path" in $$source)) {
-            this["path"] = "";
-        }
-        if (!("content" in $$source)) {
-            this["content"] = "";
-        }
-        if (!("isBinary" in $$source)) {
-            this["isBinary"] = false;
-        }
-        if (!("truncated" in $$source)) {
-            this["truncated"] = false;
-        }
-        if (!("notUtf8" in $$source)) {
-            this["notUtf8"] = false;
-        }
-        if (!("size" in $$source)) {
-            this["size"] = 0;
-        }
-        if (!("eol" in $$source)) {
-            this["eol"] = "";
-        }
-        if (!("modUnixNano" in $$source)) {
-            this["modUnixNano"] = 0;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new FileContent instance from a string or object.
-     */
-    static createFrom($$source: any = {}): FileContent {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new FileContent($$parsedSource as Partial<FileContent>);
-    }
 }
 
 /**
  * FileRef identifies a file: root ID + path inside that root.
  */
-export class FileRef {
+export interface FileRef {
     "rootId": string;
     "path": string;
-
-    /** Creates a new FileRef instance. */
-    constructor($$source: Partial<FileRef> = {}) {
-        if (!("rootId" in $$source)) {
-            this["rootId"] = "";
-        }
-        if (!("path" in $$source)) {
-            this["path"] = "";
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new FileRef instance from a string or object.
-     */
-    static createFrom($$source: any = {}): FileRef {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new FileRef($$parsedSource as Partial<FileRef>);
-    }
 }
 
-export class FolderInfo {
+export interface FolderInfo {
     "path": string;
     "missing": boolean;
-
-    /** Creates a new FolderInfo instance. */
-    constructor($$source: Partial<FolderInfo> = {}) {
-        if (!("path" in $$source)) {
-            this["path"] = "";
-        }
-        if (!("missing" in $$source)) {
-            this["missing"] = false;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new FolderInfo instance from a string or object.
-     */
-    static createFrom($$source: any = {}): FolderInfo {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new FolderInfo($$parsedSource as Partial<FolderInfo>);
-    }
 }
 
 /**
  * FsChangedEvent: files or folders changed on disk.
  */
-export class FsChangedEvent {
-    "changes": RootChange[];
-
-    /** Creates a new FsChangedEvent instance. */
-    constructor($$source: Partial<FsChangedEvent> = {}) {
-        if (!("changes" in $$source)) {
-            this["changes"] = [];
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new FsChangedEvent instance from a string or object.
-     */
-    static createFrom($$source: any = {}): FsChangedEvent {
-        const $$createField0_0 = $$createType1;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("changes" in $$parsedSource) {
-            $$parsedSource["changes"] = $$createField0_0($$parsedSource["changes"]);
-        }
-        return new FsChangedEvent($$parsedSource as Partial<FsChangedEvent>);
-    }
+export interface FsChangedEvent {
+    "changes": RootChange[] | null;
 }
 
 /**
  * GitChangedEvent: the git status of these repositories may have changed.
  */
-export class GitChangedEvent {
-    "repoIds": string[];
-
-    /** Creates a new GitChangedEvent instance. */
-    constructor($$source: Partial<GitChangedEvent> = {}) {
-        if (!("repoIds" in $$source)) {
-            this["repoIds"] = [];
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new GitChangedEvent instance from a string or object.
-     */
-    static createFrom($$source: any = {}): GitChangedEvent {
-        const $$createField0_0 = $$createType2;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("repoIds" in $$parsedSource) {
-            $$parsedSource["repoIds"] = $$createField0_0($$parsedSource["repoIds"]);
-        }
-        return new GitChangedEvent($$parsedSource as Partial<GitChangedEvent>);
-    }
+export interface GitChangedEvent {
+    "repoIds": string[] | null;
 }
 
 /**
  * Match is one hit. Col and Len count UTF-16 code units, which is how
  * JavaScript (and CodeMirror) measure string positions.
  */
-export class Match {
+export interface Match {
     "rootId": string;
     "path": string;
 
@@ -355,47 +138,12 @@ export class Match {
      * where the match starts inside Preview
      */
     "previewCol": number;
-
-    /** Creates a new Match instance. */
-    constructor($$source: Partial<Match> = {}) {
-        if (!("rootId" in $$source)) {
-            this["rootId"] = "";
-        }
-        if (!("path" in $$source)) {
-            this["path"] = "";
-        }
-        if (!("line" in $$source)) {
-            this["line"] = 0;
-        }
-        if (!("col" in $$source)) {
-            this["col"] = 0;
-        }
-        if (!("len" in $$source)) {
-            this["len"] = 0;
-        }
-        if (!("preview" in $$source)) {
-            this["preview"] = "";
-        }
-        if (!("previewCol" in $$source)) {
-            this["previewCol"] = 0;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new Match instance from a string or object.
-     */
-    static createFrom($$source: any = {}): Match {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new Match($$parsedSource as Partial<Match>);
-    }
 }
 
 /**
  * Query is what the search panel sends.
  */
-export class Query {
+export interface Query {
     "text": string;
     "regex": boolean;
     "caseSensitive": boolean;
@@ -404,143 +152,40 @@ export class Query {
     /**
      * glob patterns, e.g. "*.go", "src/**"
      */
-    "include": string[];
-    "exclude": string[];
+    "include": string[] | null;
+    "exclude": string[] | null;
 
     /**
      * root IDs to search; empty = all
      */
-    "roots": string[];
-
-    /** Creates a new Query instance. */
-    constructor($$source: Partial<Query> = {}) {
-        if (!("text" in $$source)) {
-            this["text"] = "";
-        }
-        if (!("regex" in $$source)) {
-            this["regex"] = false;
-        }
-        if (!("caseSensitive" in $$source)) {
-            this["caseSensitive"] = false;
-        }
-        if (!("wholeWord" in $$source)) {
-            this["wholeWord"] = false;
-        }
-        if (!("include" in $$source)) {
-            this["include"] = [];
-        }
-        if (!("exclude" in $$source)) {
-            this["exclude"] = [];
-        }
-        if (!("roots" in $$source)) {
-            this["roots"] = [];
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new Query instance from a string or object.
-     */
-    static createFrom($$source: any = {}): Query {
-        const $$createField4_0 = $$createType2;
-        const $$createField5_0 = $$createType2;
-        const $$createField6_0 = $$createType2;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("include" in $$parsedSource) {
-            $$parsedSource["include"] = $$createField4_0($$parsedSource["include"]);
-        }
-        if ("exclude" in $$parsedSource) {
-            $$parsedSource["exclude"] = $$createField5_0($$parsedSource["exclude"]);
-        }
-        if ("roots" in $$parsedSource) {
-            $$parsedSource["roots"] = $$createField6_0($$parsedSource["roots"]);
-        }
-        return new Query($$parsedSource as Partial<Query>);
-    }
+    "roots": string[] | null;
 }
 
 /**
  * RepoStatus is the Changes panel content for one repository.
  */
-export class RepoStatus {
+export interface RepoStatus {
     "repoId": string;
     "name": string;
 
     /**
      * workspace roots this repo's files appear under
      */
-    "rootIds": string[];
+    "rootIds": string[] | null;
     "top": string;
     "branch": string;
     "ahead": number;
     "behind": number;
-    "staged": FileChange[];
-    "unstaged": FileChange[];
+    "staged": FileChange[] | null;
+    "unstaged": FileChange[] | null;
     "truncated": boolean;
     "error"?: string;
-
-    /** Creates a new RepoStatus instance. */
-    constructor($$source: Partial<RepoStatus> = {}) {
-        if (!("repoId" in $$source)) {
-            this["repoId"] = "";
-        }
-        if (!("name" in $$source)) {
-            this["name"] = "";
-        }
-        if (!("rootIds" in $$source)) {
-            this["rootIds"] = [];
-        }
-        if (!("top" in $$source)) {
-            this["top"] = "";
-        }
-        if (!("branch" in $$source)) {
-            this["branch"] = "";
-        }
-        if (!("ahead" in $$source)) {
-            this["ahead"] = 0;
-        }
-        if (!("behind" in $$source)) {
-            this["behind"] = 0;
-        }
-        if (!("staged" in $$source)) {
-            this["staged"] = [];
-        }
-        if (!("unstaged" in $$source)) {
-            this["unstaged"] = [];
-        }
-        if (!("truncated" in $$source)) {
-            this["truncated"] = false;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new RepoStatus instance from a string or object.
-     */
-    static createFrom($$source: any = {}): RepoStatus {
-        const $$createField2_0 = $$createType2;
-        const $$createField7_0 = $$createType4;
-        const $$createField8_0 = $$createType4;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("rootIds" in $$parsedSource) {
-            $$parsedSource["rootIds"] = $$createField2_0($$parsedSource["rootIds"]);
-        }
-        if ("staged" in $$parsedSource) {
-            $$parsedSource["staged"] = $$createField7_0($$parsedSource["staged"]);
-        }
-        if ("unstaged" in $$parsedSource) {
-            $$parsedSource["unstaged"] = $$createField8_0($$parsedSource["unstaged"]);
-        }
-        return new RepoStatus($$parsedSource as Partial<RepoStatus>);
-    }
 }
 
 /**
  * Root is one top-level folder in the workspace.
  */
-export class Root {
+export interface Root {
     "id": string;
 
     /**
@@ -562,115 +207,31 @@ export class Root {
      * "" when the folder isn't inside a git repo
      */
     "repoId": string;
-
-    /** Creates a new Root instance. */
-    constructor($$source: Partial<Root> = {}) {
-        if (!("id" in $$source)) {
-            this["id"] = "";
-        }
-        if (!("path" in $$source)) {
-            this["path"] = "";
-        }
-        if (!("label" in $$source)) {
-            this["label"] = "";
-        }
-        if (!("missing" in $$source)) {
-            this["missing"] = false;
-        }
-        if (!("repoId" in $$source)) {
-            this["repoId"] = "";
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new Root instance from a string or object.
-     */
-    static createFrom($$source: any = {}): Root {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new Root($$parsedSource as Partial<Root>);
-    }
 }
 
 /**
  * RootChange lists what changed inside one root folder.
  */
-export class RootChange {
+export interface RootChange {
     "rootId": string;
 
     /**
      * folders whose contents changed
      */
-    "dirs": string[];
+    "dirs": string[] | null;
 
     /**
      * files that were modified, created or deleted
      */
-    "files": string[];
-
-    /** Creates a new RootChange instance. */
-    constructor($$source: Partial<RootChange> = {}) {
-        if (!("rootId" in $$source)) {
-            this["rootId"] = "";
-        }
-        if (!("dirs" in $$source)) {
-            this["dirs"] = [];
-        }
-        if (!("files" in $$source)) {
-            this["files"] = [];
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new RootChange instance from a string or object.
-     */
-    static createFrom($$source: any = {}): RootChange {
-        const $$createField1_0 = $$createType2;
-        const $$createField2_0 = $$createType2;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("dirs" in $$parsedSource) {
-            $$parsedSource["dirs"] = $$createField1_0($$parsedSource["dirs"]);
-        }
-        if ("files" in $$parsedSource) {
-            $$parsedSource["files"] = $$createField2_0($$parsedSource["files"]);
-        }
-        return new RootChange($$parsedSource as Partial<RootChange>);
-    }
+    "files": string[] | null;
 }
 
-export class SearchBatch {
+export interface SearchBatch {
     "id": string;
-    "matches": Match[];
-
-    /** Creates a new SearchBatch instance. */
-    constructor($$source: Partial<SearchBatch> = {}) {
-        if (!("id" in $$source)) {
-            this["id"] = "";
-        }
-        if (!("matches" in $$source)) {
-            this["matches"] = [];
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new SearchBatch instance from a string or object.
-     */
-    static createFrom($$source: any = {}): SearchBatch {
-        const $$createField1_0 = $$createType6;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("matches" in $$parsedSource) {
-            $$parsedSource["matches"] = $$createField1_0($$parsedSource["matches"]);
-        }
-        return new SearchBatch($$parsedSource as Partial<SearchBatch>);
-    }
+    "matches": Match[] | null;
 }
 
-export class SearchDone {
+export interface SearchDone {
     "id": string;
     "total": number;
     "truncated": boolean;
@@ -680,193 +241,40 @@ export class SearchDone {
      * "ripgrep" or "built-in"
      */
     "engine": string;
-
-    /** Creates a new SearchDone instance. */
-    constructor($$source: Partial<SearchDone> = {}) {
-        if (!("id" in $$source)) {
-            this["id"] = "";
-        }
-        if (!("total" in $$source)) {
-            this["total"] = 0;
-        }
-        if (!("truncated" in $$source)) {
-            this["truncated"] = false;
-        }
-        if (!("elapsedMs" in $$source)) {
-            this["elapsedMs"] = 0;
-        }
-        if (!("engine" in $$source)) {
-            this["engine"] = "";
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new SearchDone instance from a string or object.
-     */
-    static createFrom($$source: any = {}): SearchDone {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new SearchDone($$parsedSource as Partial<SearchDone>);
-    }
 }
 
-export class SearchError {
+export interface SearchError {
     "id": string;
     "message": string;
-
-    /** Creates a new SearchError instance. */
-    constructor($$source: Partial<SearchError> = {}) {
-        if (!("id" in $$source)) {
-            this["id"] = "";
-        }
-        if (!("message" in $$source)) {
-            this["message"] = "";
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new SearchError instance from a string or object.
-     */
-    static createFrom($$source: any = {}): SearchError {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new SearchError($$parsedSource as Partial<SearchError>);
-    }
 }
 
 /**
  * Workspace is the open workspace as the frontend sees it.
  */
-export class Workspace {
+export interface Workspace {
     "id": string;
     "name": string;
-    "roots": Root[];
+    "roots": Root[] | null;
     "ui": store$0.UIState;
-
-    /** Creates a new Workspace instance. */
-    constructor($$source: Partial<Workspace> = {}) {
-        if (!("id" in $$source)) {
-            this["id"] = "";
-        }
-        if (!("name" in $$source)) {
-            this["name"] = "";
-        }
-        if (!("roots" in $$source)) {
-            this["roots"] = [];
-        }
-        if (!("ui" in $$source)) {
-            this["ui"] = (new store$0.UIState());
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new Workspace instance from a string or object.
-     */
-    static createFrom($$source: any = {}): Workspace {
-        const $$createField2_0 = $$createType8;
-        const $$createField3_0 = $$createType9;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("roots" in $$parsedSource) {
-            $$parsedSource["roots"] = $$createField2_0($$parsedSource["roots"]);
-        }
-        if ("ui" in $$parsedSource) {
-            $$parsedSource["ui"] = $$createField3_0($$parsedSource["ui"]);
-        }
-        return new Workspace($$parsedSource as Partial<Workspace>);
-    }
 }
 
 /**
  * WorkspaceChangedEvent: a workspace was opened, closed, or its folders changed.
  */
-export class WorkspaceChangedEvent {
+export interface WorkspaceChangedEvent {
     /**
      * nil when no workspace is open
      */
     "workspace": Workspace | null;
-
-    /** Creates a new WorkspaceChangedEvent instance. */
-    constructor($$source: Partial<WorkspaceChangedEvent> = {}) {
-        if (!("workspace" in $$source)) {
-            this["workspace"] = null;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new WorkspaceChangedEvent instance from a string or object.
-     */
-    static createFrom($$source: any = {}): WorkspaceChangedEvent {
-        const $$createField0_0 = $$createType11;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("workspace" in $$parsedSource) {
-            $$parsedSource["workspace"] = $$createField0_0($$parsedSource["workspace"]);
-        }
-        return new WorkspaceChangedEvent($$parsedSource as Partial<WorkspaceChangedEvent>);
-    }
 }
 
 /**
  * WorkspaceSummary is one row in the "Recent workspaces" list.
  */
-export class WorkspaceSummary {
+export interface WorkspaceSummary {
     "id": string;
     "name": string;
-    "folders": FolderInfo[];
+    "folders": FolderInfo[] | null;
     "lastOpened": string;
     "current": boolean;
-
-    /** Creates a new WorkspaceSummary instance. */
-    constructor($$source: Partial<WorkspaceSummary> = {}) {
-        if (!("id" in $$source)) {
-            this["id"] = "";
-        }
-        if (!("name" in $$source)) {
-            this["name"] = "";
-        }
-        if (!("folders" in $$source)) {
-            this["folders"] = [];
-        }
-        if (!("lastOpened" in $$source)) {
-            this["lastOpened"] = "0001-01-01T00:00:00.000Z";
-        }
-        if (!("current" in $$source)) {
-            this["current"] = false;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new WorkspaceSummary instance from a string or object.
-     */
-    static createFrom($$source: any = {}): WorkspaceSummary {
-        const $$createField2_0 = $$createType13;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("folders" in $$parsedSource) {
-            $$parsedSource["folders"] = $$createField2_0($$parsedSource["folders"]);
-        }
-        return new WorkspaceSummary($$parsedSource as Partial<WorkspaceSummary>);
-    }
 }
-
-// Private type creation functions
-const $$createType0 = RootChange.createFrom;
-const $$createType1 = $Create.Array($$createType0);
-const $$createType2 = $Create.Array($Create.Any);
-const $$createType3 = FileChange.createFrom;
-const $$createType4 = $Create.Array($$createType3);
-const $$createType5 = Match.createFrom;
-const $$createType6 = $Create.Array($$createType5);
-const $$createType7 = Root.createFrom;
-const $$createType8 = $Create.Array($$createType7);
-const $$createType9 = store$0.UIState.createFrom;
-const $$createType10 = Workspace.createFrom;
-const $$createType11 = $Create.Nullable($$createType10);
-const $$createType12 = FolderInfo.createFrom;
-const $$createType13 = $Create.Array($$createType12);

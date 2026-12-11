@@ -111,6 +111,7 @@ The goal is an app that looks like it belongs on macOS (Finder, Xcode), not like
 | **Native scrollbars** | Custom scrollbar styles only apply outside the app (`html:not(.native)`), so inside it macOS draws its own overlay scrollbars. |
 | **Controls** | `.row` (inset, rounded sidebar rows; selection turns accent-coloured while the list has keyboard focus, like Finder), `.btn` (push button), `.icon-btn` (borderless toolbar button), a segmented control for the sidebar panels, and Safari-like tabs in the title-bar row. Controls use the arrow cursor, not a pointing hand, as Mac apps do. |
 | **Icons** | `Icon.svelte`: thin stroke icons, plus filled glyphs (`folderFill`) in the spirit of SF Symbols' `.fill` variants. Folders are Finder blue. |
+| **File-type icons** | `FileIcon.svelte` + `lib/seti.ts`: the icons of VS Code's default theme (Seti-UI, MIT; data vendored in `lib/seti/`), shown in the tree, tabs, Quick Open, search and Changes. |
 | **Syntax colours** | `lib/codemirror.ts` defines a `HighlightStyle` inspired by Xcode's default dark theme (bold pink keywords, coral strings, gold numbers, cyan type declarations), mapped onto CodeMirror's language tags from `@lezer/highlight`. |
 | **Overlays** | Quick Open and the workspace switcher are frosted panels (`backdrop-filter: blur`) with large search text, like Spotlight and Xcode's "Open Quickly". |
 | **Find bar** | CodeMirror's search panel is restyled like Xcode's find bar, and its "replace" controls are hidden (it's a viewer). |

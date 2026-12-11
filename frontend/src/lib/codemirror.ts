@@ -59,7 +59,7 @@ const syntax = HighlightStyle.define([
 const appTheme = EditorView.theme(
   {
     '&': { height: '100%', backgroundColor: 'var(--bg)', color: 'rgba(255,255,255,0.86)', fontSize: '12.5px' },
-    '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.6' },
+    '.cm-scroller': { fontFamily: 'var(--font-mono)' },
     '.cm-content': { caretColor: '#ffffff', padding: '6px 0' },
     '.cm-cursor, .cm-dropCursor': { borderLeftColor: '#ffffff', borderLeftWidth: '1.5px' },
     '.cm-gutters': { backgroundColor: 'var(--bg)', border: 'none', color: 'rgba(255,255,255,0.25)', paddingLeft: '6px' },
@@ -80,8 +80,19 @@ const appTheme = EditorView.theme(
   { dark: true },
 )
 
-/** Extensions every read-only editor gets. */
-export function viewerExtensions(): Extension[] {
+/**
+ * Roomier line spacing for the single-file code viewer.
+ *
+ * Not used in the side-by-side diff: @codemirror/merge aligns the two sides
+ * with spacer blocks sized from each editor's *estimated* line heights, and
+ * with a taller-than-default line height those estimates drift, so the
+ * content height kept changing while scrolling and the view jumped up and
+ * down. With the default line height the diff scrolls smoothly.
+ */
+const roomyLines = EditorView.theme({ '.cm-scroller': { lineHeight: '1.6' } })
+
+/** Extensions every read-only editor gets. Pass { roomy: true } for the code viewer. */
+export function viewerExtensions(opts: { roomy?: boolean } = {}): Extension[] {
   return [
     lineNumbers(),
     highlightActiveLineGutter(),
@@ -98,12 +109,18 @@ export function viewerExtensions(): Extension[] {
     keymap.of([...searchKeymap, ...foldKeymap, ...defaultKeymap, { key: 'Mod-g', run: gotoLine }]),
     syntaxHighlighting(syntax),
     Prec.highest(appTheme),
+    opts.roomy ? Prec.highest(roomyLines) : [],
   ]
 }
 
 /** Finds the language for a file name, e.g. "main.go" -> Go. */
 export function describeLanguage(filename: string): LanguageDescription | null {
-  return LanguageDescription.matchFilename(languages, filename)
+  const found = LanguageDescription.matchFilename(languages, filename)
+  if (found) return found
+  // No grammar ships for these component formats; they are HTML with
+  // embedded <script> and <style>, so the HTML grammar colours them well.
+  if (/\.(svelte|vue|astro)$/i.test(filename)) return LanguageDescription.matchFilename(languages, 'x.html')
+  return null
 }
 
 /**

@@ -171,6 +171,28 @@ The icon shows the app's core idea: a side-by-side diff (removed rows in red on 
 
 Checked at 1024, 128, 64 and 32 px: the lens and the red/green rows still read at Finder-list size. (A film-grain filter to hide gradient banding was tried and dropped: the renderer drew it as a solid black canvas.)
 
+## Step 12: diff scrolling, new files, icons (v0.2.0)
+
+### Bug 9: the diff jumped up and down while scrolling
+
+Reported from real use. Diagnosed with a script that scrolls a diff with the mouse wheel in headless Chrome and records the scroll position after every step:
+
+1. The jumps happened **without** any git activity, so background reloads weren't the main cause.
+2. The scroll position fell back exactly when the page height changed: one side of the diff kept switching between its real height and a much smaller one (about 14 px per line instead of 20, which is CodeMirror's built-in default).
+3. `@codemirror/merge` keeps the two sides aligned with spacer blocks sized from each side's *estimated* line heights. Bisecting the editor theme showed the trigger: any line height taller than CodeMirror's default (we used 1.6) made those estimates drift, so the spacers, and the page height, kept changing as you scrolled.
+
+**Fix:** diffs use CodeMirror's default line spacing; the single-file viewer keeps the roomier 1.6 (`viewerExtensions({ roomy: true })`). Measured on the same long diff: 14 backward jumps before, 0 after. Also, a reload caused by git activity now leaves the diff alone when the file's two versions didn't change, and restores the scroll position when they did.
+
+### New and deleted files were unreadable
+
+A new file has nothing to compare against, so the side-by-side view painted every line green with green text highlights on top. Those files (and deleted ones) now open in a single plain editor with normal syntax colours, a green (or red) edge and a "New file · N lines" label. The merge view also scrolled badly with one empty side, so this fixed that case too.
+
+### Icons
+
+- **Sidebar:** VS Code-style activity icons (two documents, a magnifier with the handle on the left, a three-node branch), drawn as SVG paths in `Icon.svelte`, larger than before.
+- **File types:** the icons of VS Code's default theme, Seti-UI (MIT). Only their data is vendored, in `frontend/src/lib/seti/` (`icons.json`, `definitions.json` and the licence), rather than installing the `seti-icons` package, which would have pulled an SVG optimiser and ~130 packages into the build. `lib/seti.ts` reimplements the small lookup (exact name, then extension, then partial match) and adds rules Seti lacks (`.svelte`, `go.mod`, `go.sum`, lock files). An earlier attempt with home-made coloured letter badges was rejected as looking childish; the Seti glyphs are single-colour and restrained.
+- `.svelte`, `.vue` and `.astro` files now get syntax highlighting through the HTML grammar, since CodeMirror ships no grammar for them.
+
 ## What's not built yet
 
 - **Export workspace to a file** (planned as optional).

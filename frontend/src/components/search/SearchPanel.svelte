@@ -6,6 +6,7 @@
 <script lang="ts">
   import VirtualList from '../VirtualList.svelte'
   import Icon from '../Icon.svelte'
+  import FileIcon from '../FileIcon.svelte'
   import { search, type SearchRow } from '../../stores/search.svelte'
   import { editor } from '../../stores/editor.svelte'
   import { workspace } from '../../stores/workspace.svelte'
@@ -98,7 +99,7 @@
         {:else if r.kind === 'file'}
           <button class="row file" onclick={() => open(r)} title={r.path}>
             <span class="chev"><Icon name={r.collapsed ? 'chevronRight' : 'chevronDown'} size={11} /></span>
-            <span class="kind"><Icon name="doc" size={14} /></span>
+            <FileIcon name={r.path} size={16} />
             <span class="ellipsis">{basename(r.path)}</span>
             <span class="dir faint ellipsis">{dirname(r.path)}</span>
             <span class="count">{r.count}</span>
@@ -136,7 +137,6 @@
   .root { height: 24px; line-height: 24px; padding: 0 16px; font-size: 11px; font-weight: 600; color: var(--text-muted); display: flex; gap: 6px; }
   .row { width: calc(100% - 16px); text-align: left; }
   .chev { display: inline-flex; color: var(--text-faint); width: 11px; }
-  .kind { display: inline-flex; color: var(--text-muted); }
   .dir { font-size: 11px; flex: 1; min-width: 0; }
   .match { padding-left: 26px; font-size: 12px; }
   .ln { width: 28px; text-align: right; flex-shrink: 0; font-size: 11px; font-variant-numeric: tabular-nums; }

@@ -57,7 +57,7 @@
         EditorState.create({
           doc: fc.isBinary ? '' : fc.content,
           extensions: [
-            viewerExtensions(),
+            viewerExtensions({ roomy: true }),
             language.of(lang.ext),
             EditorView.updateListener.of((u) => {
               if (u.selectionSet) {

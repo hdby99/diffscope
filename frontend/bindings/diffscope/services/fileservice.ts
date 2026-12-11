@@ -8,7 +8,7 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Create } from "@wailsio/runtime";
+import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -18,35 +18,21 @@ import * as $models from "./models.js";
  * ListAllFiles returns every non-ignored file in every root, for Quick Open.
  * Inside a git repo we ask git (very fast); otherwise we walk the folders.
  */
-export function ListAllFiles(): $CancellablePromise<$models.FileRef[]> {
-    return $Call.ByID(1379507332).then(($result: any) => {
-        return $$createType1($result);
-    });
+export function ListAllFiles(): $CancellablePromise<$models.FileRef[] | null> {
+    return $Call.ByID(1379507332);
 }
 
 /**
  * ListDir lists one folder: sub-folders first, then files, alphabetically.
  * Ignored entries are left out unless includeIgnored is true.
  */
-export function ListDir(rootID: string, rel: string, includeIgnored: boolean): $CancellablePromise<$models.Entry[]> {
-    return $Call.ByID(3709628649, rootID, rel, includeIgnored).then(($result: any) => {
-        return $$createType3($result);
-    });
+export function ListDir(rootID: string, rel: string, includeIgnored: boolean): $CancellablePromise<$models.Entry[] | null> {
+    return $Call.ByID(3709628649, rootID, rel, includeIgnored);
 }
 
 /**
  * ReadFile reads a file for the viewer.
  */
 export function ReadFile(rootID: string, rel: string): $CancellablePromise<$models.FileContent | null> {
-    return $Call.ByID(4157465992, rootID, rel).then(($result: any) => {
-        return $$createType5($result);
-    });
+    return $Call.ByID(4157465992, rootID, rel);
 }
-
-// Private type creation functions
-const $$createType0 = $models.FileRef.createFrom;
-const $$createType1 = $Create.Array($$createType0);
-const $$createType2 = $models.Entry.createFrom;
-const $$createType3 = $Create.Array($$createType2);
-const $$createType4 = $models.FileContent.createFrom;
-const $$createType5 = $Create.Nullable($$createType4);

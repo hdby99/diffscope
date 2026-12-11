@@ -17,9 +17,9 @@
   import { isMac, key } from '../../lib/keys'
 
   const tabs: { id: SidebarTab; icon: string; label: string; k: string }[] = [
-    { id: 'files', icon: 'files', label: 'Files', k: '⇧E' },
-    { id: 'search', icon: 'search', label: 'Search', k: '⇧F' },
-    { id: 'changes', icon: 'git', label: 'Changes', k: '⇧G' },
+    { id: 'files', icon: 'explorer', label: 'Explorer', k: '⇧E' },
+    { id: 'search', icon: 'searchVs', label: 'Search', k: '⇧F' },
+    { id: 'changes', icon: 'scm', label: 'Source Control', k: '⇧G' },
   ]
 </script>
 
@@ -41,7 +41,7 @@
         title="{t.label} ({key(t.k)})"
         onclick={() => layout.showTab(t.id)}
       >
-        <Icon name={t.icon} size={15} />
+        <Icon name={t.icon} size={19} stroke={1.35} />
         {#if t.id === 'changes' && git.total > 0}<span class="badge">{git.total > 999 ? '999+' : git.total}</span>{/if}
       </button>
     {/each}
@@ -71,14 +71,14 @@
     background: rgba(0, 0, 0, 0.22); border-radius: 7px;
     box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
   }
-  .seg { position: relative; flex: 1; height: 22px; display: flex; align-items: center; justify-content: center; border-radius: 5px; color: var(--text-muted); }
+  .seg { position: relative; flex: 1; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 5px; color: var(--text-muted); }
   .seg.on {
     color: var(--text);
     background: rgba(255, 255, 255, 0.16);
     box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.35), inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
   }
   .badge {
-    position: absolute; top: 1px; left: calc(50% + 6px);
+    position: absolute; top: 2px; left: calc(50% + 7px);
     background: var(--accent); color: #fff; border-radius: 7px; font-size: 9px; font-weight: 600; padding: 0 4px; line-height: 13px;
   }
 

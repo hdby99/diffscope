@@ -8,6 +8,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte'
   import { EditorView } from '@codemirror/view'
+  import { EditorState } from '@codemirror/state'
   import { MergeView, goToNextChunk, goToPreviousChunk } from '@codemirror/merge'
   import { viewerExtensions, loadLanguage } from '../../lib/codemirror'
   import { GitService, errorText, type DiffPair } from '../../lib/api'
@@ -17,12 +18,24 @@
   let { tab }: { tab: DiffTab } = $props()
 
   let host: HTMLDivElement
+  // Two-sided diffs use a MergeView. A file that was added or deleted has
+  // nothing to compare against, so it gets a single plain editor instead:
+  // painting every line green (or red) makes the code unreadable.
   let merge: MergeView | undefined
+  let single: EditorView | undefined
+  let kind = $state<'both' | 'added' | 'deleted'>('both')
   let pair = $state<DiffPair | null>(null)
   let error = $state('')
   let token = 0
+  let shownFor = '' // tab id the current view belongs to
 
-  onDestroy(() => merge?.destroy())
+  const scroller = () => merge?.dom ?? single?.scrollDOM
+  const teardown = () => {
+    merge?.destroy()
+    single?.destroy()
+    merge = single = undefined
+  }
+  onDestroy(teardown)
 
   $effect(() => {
     const id = tab.id
@@ -31,32 +44,60 @@
     untrack(() => void load(id, version))
   })
 
-  async function load(_id: string, _version: number) {
+  async function load(id: string, _version: number) {
     const my = ++token
     error = ''
     try {
       const dp = await GitService.DiffPair(tab.repoId, tab.change, tab.mode)
       const lang = await loadLanguage(tab.change.path)
       if (my !== token || !dp) return
-      pair = dp
       editor.language = lang.name
       editor.eol = ''
-      const keepScroll = merge?.dom.scrollTop ?? 0
-      merge?.destroy()
-      merge = undefined
+
+      // Git activity elsewhere (an IDE refreshing its status, a commit in
+      // another repo) triggers reloads. If this file's two versions didn't
+      // change, keep the current view untouched so scrolling isn't disturbed.
+      const sameTab = shownFor === id
+      if (sameTab && pair && (merge || single) && pair.original === dp.original && pair.modified === dp.modified) {
+        pair = dp
+        return
+      }
+
+      const keepScroll = sameTab ? (scroller()?.scrollTop ?? 0) : 0
+      pair = dp
+      teardown()
+      shownFor = id
       if (dp.isBinary || dp.tooLarge) return
+
       const ext = [viewerExtensions(), lang.ext]
-      merge = new MergeView({
-        a: { doc: dp.original, extensions: ext },
-        b: { doc: dp.modified, extensions: ext },
-        parent: host,
-        highlightChanges: true,
-        gutter: true,
-        collapseUnchanged: { margin: 3, minSize: 6 },
+      if (dp.original === '' && dp.modified !== '') kind = 'added'
+      else if (dp.modified === '' && dp.original !== '') kind = 'deleted'
+      else kind = 'both'
+
+      if (kind === 'both') {
+        merge = new MergeView({
+          a: { doc: dp.original, extensions: ext },
+          b: { doc: dp.modified, extensions: ext },
+          parent: host,
+          highlightChanges: true,
+          gutter: true,
+          collapseUnchanged: { margin: 3, minSize: 6 },
+        })
+      } else {
+        single = new EditorView({
+          parent: host,
+          state: EditorState.create({ doc: kind === 'added' ? dp.modified : dp.original, extensions: ext }),
+        })
+      }
+
+      // Restore the scroll position after a real reload (wait a frame so the
+      // editor has measured itself); otherwise start at the first change.
+      requestAnimationFrame(() => {
+        if (my !== token) return
+        const el = scroller()
+        if (keepScroll && el) el.scrollTop = keepScroll
+        else if (merge) goToNextChunk(merge.b)
       })
-      merge.dom.scrollTop = keepScroll
-      // Start at the first change.
-      if (keepScroll === 0) requestAnimationFrame(() => merge && goToNextChunk(merge.b))
     } catch (e) {
       if (my === token) error = errorText(e)
     }
@@ -76,6 +117,7 @@
   }
 
   const label: Record<string, string> = { M: 'Modified', A: 'Added', D: 'Deleted', R: 'Renamed', U: 'Conflict', '?': 'Untracked' }
+  const lineCount = (text: string) => (text ? text.split('\n').length - (text.endsWith('\n') ? 1 : 0) : 0)
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -87,8 +129,10 @@
       {#if tab.change.oldPath}<span class="faint">{tab.change.oldPath} → </span>{/if}{tab.change.path}
     </span>
     <span class="sides faint">{tab.mode === 'staged' ? 'last commit ↔ staged' : 'staged ↔ working copy'}</span>
-    <button class="icon-btn" title="Previous change (⌥↑)" onclick={() => go(-1)}><Icon name="up" size={14} /></button>
-    <button class="icon-btn" title="Next change (⌥↓)" onclick={() => go(1)}><Icon name="down" size={14} /></button>
+    {#if kind === 'both'}
+      <button class="icon-btn" title="Previous change (⌥↑)" onclick={() => go(-1)}><Icon name="up" size={14} /></button>
+      <button class="icon-btn" title="Next change (⌥↓)" onclick={() => go(1)}><Icon name="down" size={14} /></button>
+    {/if}
     {#if tab.change.rootId && tab.change.status !== 'D'}
       <button class="btn small" onclick={() => editor.openFile(tab.change.rootId, tab.change.rootPath, { preview: false })}>Open File</button>
     {/if}
@@ -99,10 +143,14 @@
     <div class="banner">Binary file changed.</div>
   {:else if pair?.tooLarge}
     <div class="banner">File is too large to diff (over 10 MB).</div>
+  {:else if pair && kind === 'added'}
+    <div class="banner added">New file · {lineCount(pair.modified).toLocaleString()} lines, all added</div>
+  {:else if pair && kind === 'deleted'}
+    <div class="banner deleted">Deleted file · {lineCount(pair.original).toLocaleString()} lines, all removed</div>
   {:else if pair && pair.original === pair.modified}
     <div class="banner">{tab.change.oldPath ? 'Renamed only; the contents are unchanged.' : 'No differences (the change may have been committed or reverted).'}</div>
   {/if}
-  <div class="host" bind:this={host}></div>
+  <div class="host" class:added={kind === 'added'} class:deleted={kind === 'deleted'} bind:this={host}></div>
 </div>
 
 <style>
@@ -120,7 +168,13 @@
   .host { flex: 1; min-height: 0; overflow: hidden; user-select: text; }
   .host :global(.cm-mergeView) { height: 100%; overflow: auto; }
   .host :global(.cm-mergeViewEditors) { min-height: 100%; }
-  .host :global(.cm-editor) { height: auto; }
+  .host :global(.cm-mergeView .cm-editor) { height: auto; }
+  /* Added / deleted file: one plain editor with a coloured edge, code stays readable */
+  .host.added, .host.deleted { display: flex; flex-direction: column; }
+  .host.added :global(.cm-editor), .host.deleted :global(.cm-editor) { flex: 1; min-height: 0; }
+  .host.added :global(.cm-gutters) { box-shadow: inset 3px 0 0 var(--sys-green); }
+  .host.deleted :global(.cm-gutters) { box-shadow: inset 3px 0 0 var(--sys-red); }
+  .host.deleted :global(.cm-content) { opacity: 0.75; }
   .host :global(.cm-editor.cm-focused) { outline: none; }
   .host :global(.cm-merge-a) { border-right: 0.5px solid var(--border-strong); }
   .host :global(.cm-merge-a .cm-changedLine), .host :global(.cm-deletedChunk) { background-color: rgba(255, 69, 58, 0.11); }
@@ -133,4 +187,6 @@
   .host :global(.cm-mergeSpacer) { background: repeating-linear-gradient(-45deg, transparent, transparent 4px, rgba(255,255,255,0.025) 4px, rgba(255,255,255,0.025) 8px); }
   .banner { padding: 6px 14px; background: var(--bg-chrome); color: var(--text-muted); font-size: 12px; }
   .banner.error { color: var(--deleted); }
+  .banner.added { color: var(--sys-green); }
+  .banner.deleted { color: var(--sys-red); }
 </style>

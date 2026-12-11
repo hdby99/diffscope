@@ -21,6 +21,10 @@
     trash: 'M3 4.5h10 M6 4.5V3h4v1.5 M4.5 4.5l.7 9h5.6l.7-9',
     alert: 'M8 2.5l6 11H2z M8 6.5v3 M8 11.5h.01',
     doc: 'M4.5 2h4.8L12 4.7V14H4.5z M9.2 2v2.8H12',
+    // Activity-bar icons in the style of VS Code's
+    explorer: 'M5.5 4V1.5h4.8l2.7 2.7v7.3h-2.5 M2.5 4.5h5l2.5 2.5v7H2.5z M7.5 4.5V7H10',
+    searchVs: 'M9.75 2.25a4 4 0 1 1 0 8 4 4 0 0 1 0-8z M6.9 9.1L2.25 13.75',
+    scm: 'M4.5 1.75a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z M4.5 11.25a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z M11.5 3.25a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z M4.5 4.75v6.5 M11.5 6.25c0 2.6-2.2 3.3-4.6 3.7-1.3.2-2.4.6-2.4 1.3',
   }
 
   // Solid glyphs, drawn with fill instead of stroke (like SF Symbols' ".fill" variants).
@@ -28,7 +32,7 @@
     folderFill: 'M1.5 4.2c0-.7.5-1.2 1.2-1.2h3.4l1.4 1.5h5.8c.7 0 1.2.5 1.2 1.2v6.6c0 .7-.5 1.2-1.2 1.2H2.7c-.7 0-1.2-.5-1.2-1.2z',
   }
 
-  let { name, size = 16 }: { name: string; size?: number } = $props()
+  let { name, size = 16, stroke }: { name: string; size?: number; stroke?: number } = $props()
 </script>
 
 {#if filled[name]}
@@ -36,7 +40,7 @@
     <path d={filled[name]} />
   </svg>
 {:else}
-  <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width={name === 'more' ? 2.4 : 1.25} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width={stroke ?? (name === 'more' ? 2.4 : 1.25)} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d={paths[name] ?? ''} />
   </svg>
 {/if}

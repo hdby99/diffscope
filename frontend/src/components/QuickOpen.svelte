@@ -7,6 +7,7 @@
   import fuzzysort from 'fuzzysort'
   import Modal from './shell/Modal.svelte'
   import Icon from './Icon.svelte'
+  import FileIcon from './FileIcon.svelte'
   import { FileService, type FileRef } from '../lib/api'
   import { editor } from '../stores/editor.svelte'
   import { layout } from '../stores/layout.svelte'
@@ -91,7 +92,7 @@
       {/if}
       {#each results as r, i (r.t.label)}
         <button class="item" class:active={i === index} onmouseenter={() => (index = i)} onclick={() => choose(i)}>
-          <span class="kind"><Icon name="doc" size={16} /></span>
+          <span class="kind"><FileIcon name={r.t.ref.path} /></span>
           <span class="name">{basename(r.t.ref.path)}</span>
           <!-- eslint-disable-next-line svelte/no-at-html-tags -->
           <span class="path faint ellipsis">{@html safe(r.html)}</span>

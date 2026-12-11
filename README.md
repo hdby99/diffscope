@@ -90,3 +90,5 @@ The `docs/` folder explains how the app works and how it was built. **No Go expe
 ## License
 
 [MIT](LICENSE): free to use, modify and share, including commercially, as long as the copyright notice is kept.
+
+File-type icons are from [Seti-UI](https://github.com/jesseweed/seti-ui) (MIT, © Jesse Weed), the default icon theme of VS Code; see [their licence](frontend/src/lib/seti/LICENSE).

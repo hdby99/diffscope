@@ -6,6 +6,7 @@
 <script lang="ts">
   import VirtualList from '../VirtualList.svelte'
   import Icon from '../Icon.svelte'
+  import FileIcon from '../FileIcon.svelte'
   import { tree, type TreeRow } from '../../stores/tree.svelte'
   import { editor } from '../../stores/editor.svelte'
   import { git } from '../../stores/git.svelte'
@@ -133,7 +134,7 @@
               onkeydown={() => {}}
             >
               <span class="chev">{#if r.entry.isDir}<Icon name={r.expanded ? 'chevronDown' : 'chevronRight'} size={12} />{/if}</span>
-              <span class="kind" class:folder={r.entry.isDir}><Icon name={r.entry.isDir ? 'folderFill' : 'doc'} size={15} /></span>
+              {#if r.entry.isDir}<span class="kind folder"><Icon name="folderFill" size={15} /></span>{:else}<FileIcon name={r.entry.name} />{/if}
               <span class="name ellipsis {status ? 'st-' + status : ''}">{r.entry.name}</span>
               {#if status}<span class="badge st-{status}">{status === '?' ? 'U' : status}</span>{/if}
               {#if dirty}<span class="dot"></span>{/if}

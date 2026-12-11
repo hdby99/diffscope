@@ -7,6 +7,7 @@
   import CodeViewer from './CodeViewer.svelte'
   import DiffViewer from './DiffViewer.svelte'
   import Icon from '../Icon.svelte'
+  import FileIcon from '../FileIcon.svelte'
   import { editor, type Tab } from '../../stores/editor.svelte'
   import { git } from '../../stores/git.svelte'
   import { workspace } from '../../stores/workspace.svelte'
@@ -68,7 +69,7 @@
         onkeydown={(e) => e.key === 'Enter' && (editor.activeId = t.id)}
       >
         <button class="close" title="Close ({key('W')})" onclick={(e) => { e.stopPropagation(); editor.close(t.id) }}><Icon name="x" size={10} /></button>
-        {#if t.kind === 'diff'}<span class="kind"><Icon name="git" size={13} /></span>{/if}
+        <FileIcon name={pathOf(t)} size={16} />
         <span class="name ellipsis {st ? 'st-' + st : ''}">{basename(pathOf(t))}</span>
         {#if t.kind === 'diff'}<span class="faint small">{t.mode === 'staged' ? 'Staged' : 'Changes'}</span>{/if}
         {#if hints.get(t.id)}<span class="faint small ellipsis">{hints.get(t.id)}</span>{/if}

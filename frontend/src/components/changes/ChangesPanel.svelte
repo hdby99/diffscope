@@ -6,6 +6,7 @@
 <script lang="ts">
   import VirtualList from '../VirtualList.svelte'
   import Icon from '../Icon.svelte'
+  import FileIcon from '../FileIcon.svelte'
   import { git } from '../../stores/git.svelte'
   import { editor } from '../../stores/editor.svelte'
   import { workspace } from '../../stores/workspace.svelte'
@@ -89,6 +90,7 @@
               tabindex="-1"
               onkeydown={() => {}}
             >
+              <FileIcon name={r.change.path} size={16} />
               <span class="name ellipsis st-{r.change.status}" class:deleted={r.change.status === 'D'}>{basename(r.change.path)}</span>
               <span class="dir faint ellipsis">{dirname(r.change.path)}</span>
               <span class="letter st-{r.change.status}">{r.change.status === '?' ? 'U' : r.change.status}</span>
@@ -114,7 +116,7 @@
   .branch { font-weight: 400; font-size: 11px; margin-left: auto; }
   .group { display: flex; align-items: center; gap: 4px; width: calc(100% - 16px); height: 24px; margin: 0 8px; padding: 0 6px; font-size: 11px; font-weight: 600; color: var(--text-muted); }
   .group :global(svg) { color: var(--text-faint); }
-  .file { padding-left: 22px; }
+  .file { padding-left: 18px; }
   .name { flex-shrink: 1; max-width: 60%; }
   .name.deleted { text-decoration: line-through; }
   .dir { flex: 1; font-size: 11px; min-width: 0; }

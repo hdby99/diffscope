@@ -8,7 +8,7 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Create } from "@wailsio/runtime";
+import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -24,31 +24,19 @@ import * as $models from "./models.js";
  * draw the differences, which is simpler than parsing `git diff` output.
  */
 export function DiffPair(repoID: string, change: $models.FileChange, mode: string): $CancellablePromise<$models.DiffPair | null> {
-    return $Call.ByID(1031196365, repoID, change, mode).then(($result: any) => {
-        return $$createType1($result);
-    });
+    return $Call.ByID(1031196365, repoID, change, mode);
 }
 
 /**
  * RepoStatus returns the status of one repository.
  */
 export function RepoStatus(repoID: string): $CancellablePromise<$models.RepoStatus> {
-    return $Call.ByID(1386726496, repoID).then(($result: any) => {
-        return $$createType2($result);
-    });
+    return $Call.ByID(1386726496, repoID);
 }
 
 /**
  * Status returns the status of every repository in the workspace.
  */
-export function Status(): $CancellablePromise<$models.RepoStatus[]> {
-    return $Call.ByID(1534026772).then(($result: any) => {
-        return $$createType3($result);
-    });
+export function Status(): $CancellablePromise<$models.RepoStatus[] | null> {
+    return $Call.ByID(1534026772);
 }
-
-// Private type creation functions
-const $$createType0 = $models.DiffPair.createFrom;
-const $$createType1 = $Create.Nullable($$createType0);
-const $$createType2 = $models.RepoStatus.createFrom;
-const $$createType3 = $Create.Array($$createType2);
