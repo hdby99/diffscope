@@ -45,7 +45,8 @@ class EditorStore {
 
   openFile(rootId: string, path: string, opts: { preview?: boolean; line?: number; col?: number; len?: number } = {}) {
     const id = 'f:' + fileKey(rootId, path)
-    const preview = opts.preview ?? true
+    // Every opened file keeps its own tab (no replace-on-click "preview" tabs).
+    const preview = false
     let tab = this.tabs.find((t) => t.id === id) as FileTab | undefined
     if (!tab) {
       tab = { kind: 'file', id, rootId, path, preview, scrollTop: 0 }
@@ -58,7 +59,8 @@ class EditorStore {
     this.activeId = id
   }
 
-  openDiff(repoId: string, change: FileChange, mode: 'staged' | 'unstaged', preview = true) {
+  openDiff(repoId: string, change: FileChange, mode: 'staged' | 'unstaged', _preview = false) {
+    const preview = false
     const id = `d:${mode}:${repoId}:${change.path}`
     const existing = this.tabs.find((t) => t.id === id) as DiffTab | undefined
     if (existing) {

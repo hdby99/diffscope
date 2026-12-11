@@ -64,7 +64,7 @@ On Windows and Linux use <kbd>Ctrl</kbd> where this says <kbd>⌘</kbd>.
 | <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> | Previous / next change in a diff |
 | Arrow keys, <kbd>Enter</kbd> | Move around the file tree, open |
 
-Single-clicking a file opens a *preview* tab (in italics) that the next single-click replaces. Double-click to keep it open.
+Every file or diff you open gets its own tab and stays open until you close it.
 
 ## Where your data is stored
 

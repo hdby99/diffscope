@@ -49,7 +49,7 @@ Markup uses `{#if}`, `{#each items as item (item.id)}` and `{expression}`. Snipp
 | `workspace.svelte.ts` | open workspace, recent list, errors | `WorkspaceService` + `workspace:changed` event |
 | `layout.svelte.ts` | sidebar tab and width, which overlays are open | nothing (UI only) |
 | `tree.svelte.ts` | loaded folders, expanded folders, selection, `rows` (flattened visible tree) | `FileService.ListDir`, `WatcherService.ExpandDir` |
-| `editor.svelte.ts` | tabs (file or diff), active tab, preview tabs, cursor, reload counters | nothing directly; viewers load their own content |
+| `editor.svelte.ts` | tabs (file or diff), active tab, cursor, reload counters | nothing directly; viewers load their own content |
 | `git.svelte.ts` | status per repository; derived maps of file → status letter and folders with changes | `GitService` |
 | `search.svelte.ts` | query and toggles, streamed matches, grouped `rows` | `SearchService` + `search:*` events |
 
@@ -68,7 +68,7 @@ expanded = { "r_abc:src": true }
 
 A tab is either `{ kind: 'file', rootId, path, scrollTop, reveal? }` or `{ kind: 'diff', repoId, change, mode }`.
 
-- **Preview tabs:** `openFile(..., { preview: true })` replaces the existing preview tab instead of adding one. Double-clicking (`pin`) makes it permanent.
+- **Tabs:** every file or diff you open gets its own tab; opening one that's already open just switches to it.
 - **`versions` / `repoVersions`** are counters. When a file changes on disk, `App.svelte` bumps that file's counter, and `CodeViewer` (which reads the counter in an `$effect`) reloads it. The same goes for diffs and repositories.
 - **`snapshot()`** returns what gets saved: file tabs with their scroll positions, plus the active file. Diff tabs aren't saved because they'd be stale next time.
 
