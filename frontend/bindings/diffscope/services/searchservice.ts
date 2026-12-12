@@ -34,6 +34,15 @@ export function Engine(): $CancellablePromise<string> {
 }
 
 /**
+ * FindDefinitions searches every folder in the workspace for places that look
+ * like the definition of name. It waits for the search to finish (at most a
+ * few seconds) and returns up to MaxDefinitionResults matches.
+ */
+export function FindDefinitions(name: string): $CancellablePromise<$models.Match[] | null> {
+    return $Call.ByID(747100111, name);
+}
+
+/**
  * Start begins a search and returns its ID.
  */
 export function Start(q: $models.Query): $CancellablePromise<string> {

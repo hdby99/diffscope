@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -410,5 +411,41 @@ func TestNestedReposInPlainFolder(t *testing.T) {
 		if err != nil || dp.Original != "v1\n" || dp.Modified != "v2\n" {
 			t.Fatalf("%s diff: %+v %v", r.Name, dp, err)
 		}
+	}
+}
+
+func TestFindDefinitions(t *testing.T) {
+	dir, _ := filepath.EvalSymlinks(t.TempDir())
+	writeFile(t, filepath.Join(dir, "a.go"), "package a\n\nfunc greet(n string) string { return n }\n\nfunc (r *Repo) Save() error { return nil }\n\nvar x = greet(\"hi\")\n")
+	writeFile(t, filepath.Join(dir, "b.ts"), "export const render = (p: Props) => {}\nclass Widget {\n  private async load(id: string): Promise<void> {\n  }\n}\nrender(props)\n")
+	writeFile(t, filepath.Join(dir, "c.py"), "def greet(name):\n    pass\n\ngreet('x')\n")
+	ws, state := newServices(t, &recorder{})
+	if _, err := ws.Create([]string{dir}); err != nil {
+		t.Fatal(err)
+	}
+	s := NewSearchService(state, (&recorder{}).emit)
+	check := func(name string, want ...string) {
+		t.Helper()
+		got, err := s.FindDefinitions(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var locs []string
+		for _, m := range got {
+			locs = append(locs, m.Path+":"+itoa(m.Line))
+			if m.Preview[m.PreviewCol:m.PreviewCol+m.Len] != name {
+				t.Errorf("%s: match should point at the name, got %q", name, m.Preview[m.PreviewCol:m.PreviewCol+m.Len])
+			}
+		}
+		if strings.Join(locs, ",") != strings.Join(want, ",") {
+			t.Errorf("FindDefinitions(%q) = %v, want %v", name, locs, want)
+		}
+	}
+	check("greet", "a.go:3", "c.py:1") // calls on a.go:7 and c.py:4 are not definitions
+	check("Save", "a.go:5")            // Go method with a receiver
+	check("render", "b.ts:1")          // arrow function
+	check("load", "b.ts:3")            // class method with modifiers
+	if _, err := s.FindDefinitions("not a name"); err == nil {
+		t.Error("non-identifiers must be rejected")
 	}
 }

@@ -11,6 +11,7 @@
   import { EditorState, EditorSelection, Compartment } from '@codemirror/state'
   import { EditorView } from '@codemirror/view'
   import { viewerExtensions, loadLanguage } from '../../lib/codemirror'
+  import { definitionNavigation } from '../../lib/definitions'
   import { FileService, errorText, fileKey, type FileContent } from '../../lib/api'
   import { editor, type FileTab } from '../../stores/editor.svelte'
 
@@ -59,6 +60,7 @@
           extensions: [
             viewerExtensions({ roomy: true }),
             language.of(lang.ext),
+            definitionNavigation(() => ({ rootId: tab.rootId, path: tab.path })),
             EditorView.updateListener.of((u) => {
               if (u.selectionSet) {
                 const head = u.state.selection.main.head

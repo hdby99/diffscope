@@ -14,6 +14,7 @@
   import WorkspaceSwitcher from './components/shell/WorkspaceSwitcher.svelte'
   import { WorkspaceService, Ev, on, fileKey, type FsChangedEvent, type GitChangedEvent } from './lib/api'
   import { workspace } from './stores/workspace.svelte'
+  import { symbols } from './stores/symbols.svelte'
   import { tree } from './stores/tree.svelte'
   import { editor } from './stores/editor.svelte'
   import { git } from './stores/git.svelte'
@@ -28,6 +29,7 @@
 
     const offFs = on<FsChangedEvent>(Ev.FsChanged, (ev) => {
       tree.onFsChanged(ev)
+      symbols.onFsChanged(ev)
       const open = new Set(editor.tabs.map((t) => (t.kind === 'file' ? fileKey(t.rootId, t.path) : '')))
       for (const ch of ev.changes ?? []) for (const f of ch.files ?? []) if (open.has(fileKey(ch.rootId, f))) editor.bumpFile(ch.rootId, f)
       // An open unstaged diff shows the file on disk, which may change while
@@ -65,6 +67,8 @@
       const switched = ws?.id !== lastId
       lastId = ws?.id
       tree.setRoots(ws?.roots ?? [], switched)
+      if (ws) void symbols.rebuild() // re-index definitions for the new set of folders
+      else symbols.clear()
       if (switched) {
         editor.restore(ws)
         layout.sidebarTab = (ws?.ui?.sidebarTab as SidebarTab) || 'files'

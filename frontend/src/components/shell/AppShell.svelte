@@ -8,6 +8,8 @@
   import WorkspaceSwitcher from './WorkspaceSwitcher.svelte'
   import EditorArea from '../editor/EditorArea.svelte'
   import QuickOpen from '../QuickOpen.svelte'
+  import DefinitionPicker from '../DefinitionPicker.svelte'
+  import { nav } from '../../stores/nav.svelte'
   import { layout } from '../../stores/layout.svelte'
   import { editor } from '../../stores/editor.svelte'
   import { mod } from '../../lib/keys'
@@ -27,6 +29,7 @@
     else if (mod(e) && !e.shiftKey && !e.altKey && (e.code === 'BracketLeft' || e.key === '[')) void editor.back()
     else if (mod(e) && !e.shiftKey && !e.altKey && (e.code === 'BracketRight' || e.key === ']')) void editor.forward()
     else if (e.ctrlKey && e.key === 'Tab') editor.cycle(e.shiftKey ? -1 : 1)
+    else if (e.ctrlKey && !e.metaKey && e.key === '-') nav.back() // back after go-to-definition
     else return
     e.preventDefault()
     e.stopPropagation()
@@ -71,6 +74,7 @@
 </div>
 
 {#if layout.quickOpen}<QuickOpen bind:files={quickOpenFiles} />{/if}
+{#if nav.picker}<DefinitionPicker />{/if}
 {#if layout.switcher}<WorkspaceSwitcher />{/if}
 
 <style>

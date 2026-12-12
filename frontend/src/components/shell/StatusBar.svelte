@@ -6,6 +6,8 @@
   import { workspace } from '../../stores/workspace.svelte'
   import { tree } from '../../stores/tree.svelte'
   import { layout } from '../../stores/layout.svelte'
+  import { symbols } from '../../stores/symbols.svelte'
+  import { nav } from '../../stores/nav.svelte'
 
   const active = $derived(editor.active)
   const root = $derived(active?.kind === 'file' ? workspace.rootsById.get(active.rootId) : undefined)
@@ -26,6 +28,12 @@
     </button>
   {/if}
   <div class="spacer"></div>
+  {#if nav.notice}<span class="item notice">{nav.notice}</span>{/if}
+  {#if symbols.status === 'indexing'}
+    <span class="item faint" title="Indexing definitions for go-to-definition">Indexing {symbols.done.toLocaleString()} / {symbols.total.toLocaleString()}</span>
+  {:else if symbols.status === 'ready'}
+    <span class="item faint" title="⌘-click or F12 on a name to go to its definition; ⌃- to go back">{symbols.count.toLocaleString()} symbols</span>
+  {/if}
   {#if active?.kind === 'file'}
     <span class="item">Ln {editor.cursor.line}, Col {editor.cursor.col}</span>
     {#if editor.eol}<span class="item">{editor.eol}</span>{/if}
@@ -44,4 +52,5 @@
   button.item:hover { background: var(--bg-hover); color: var(--text); }
   .path { max-width: 50vw; display: block; line-height: 18px; }
   .spacer { flex: 1; }
+  .notice { color: var(--text); }
 </style>
