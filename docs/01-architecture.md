@@ -25,7 +25,7 @@ Diffscope is **two programs in one app**. A **Go program** (the backend) does ev
 │  internal/ (helpers, not exposed)                                                  │
 │    pathguard  ignore  gitexec  execpath  textutil  store                           │
 │         │             │              │                │                            │
-│     your files      git CLI      ripgrep (rg)    fsnotify (OS file events)         │
+│     your files      git CLI      ripgrep (rg)    FSEvents/fsnotify (files)         │
 └────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -97,7 +97,7 @@ For these, Go *emits events* and the frontend *listens*:
 
 ## A change, end to end: you run `git add` in a terminal
 
-1. git rewrites `.git/index`. The operating system notices and tells **fsnotify**, which tells `WatcherService`.
+1. git rewrites `.git/index`. The operating system notices and tells `WatcherService` (through **FSEvents** on macOS, **fsnotify** elsewhere).
 2. The watcher sees the path is inside a `.git` folder, so it queues a "git changed" for that repo. It waits 250 ms (so a burst of changes becomes one event), then emits `git:changed`.
 3. `App.svelte` hears it and asks the **git store** to refresh that repo, and bumps a counter so any open diff of that repo reloads.
 4. The Changes panel and the tree's colours update automatically, because Svelte re-renders whatever reads the store.
