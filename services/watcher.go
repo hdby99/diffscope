@@ -154,6 +154,18 @@ func (s *WatcherService) loop(w *fsnotify.Watcher) {
 }
 
 func (s *WatcherService) handle(ev fsnotify.Event) {
+	// Ignore attribute-only changes. On macOS even a read-only `git status`
+	// (which we run with GIT_OPTIONAL_LOCKS=0) touches .git/index and some
+	// tracked files in a way kqueue reports as NOTE_ATTRIB, which fsnotify
+	// passes on as Chmod. Reacting to it made every status refresh trigger the
+	// next one: a loop running `git status` several times a second while idle.
+	// Real changes (staging, commits, checkouts, edits) arrive as Write,
+	// Create, Rename or Remove. A change to only the executable bit is still
+	// picked up by the git refresh that runs when the window regains focus.
+	if ev.Op == fsnotify.Chmod {
+		return
+	}
+
 	// Inside a .git folder? Then only git status may have changed.
 	s.mu.Lock()
 	for gitDir, repoID := range s.gitDirs {
