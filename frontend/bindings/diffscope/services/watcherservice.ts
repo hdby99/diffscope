@@ -6,15 +6,24 @@
  * in another editor or run `git add` in a terminal) and tells the frontend, so
  * the tree, open files and Changes panel stay current.
  * 
- * It uses fsnotify, which wraps each operating system's file-change API.
- * Those APIs watch one folder at a time, so we add a watch per folder.
+ * There are two backends, picked at compile time with Go build tags:
  * 
- * Big repositories: on macOS fsnotify uses "kqueue", which needs an open file
- * handle for every file in every watched folder. To avoid running out of
- * handles we watch folders recursively only up to a budget. Past that, a
- * folder is watched once you expand it in the tree (ExpandDir). The
- * repositories' .git folders are always watched, and the frontend also
- * refreshes git status whenever the window regains focus.
+ *   - macOS (watcher_darwin.go) uses FSEvents, the system's recursive change
+ *     feed. One stream covers every workspace root and every repository's git
+ *     folder completely, using a handful of file handles however big the
+ *     folders are. ExpandDir does nothing there.
+ * 
+ *   - Linux and Windows (watcher_fsnotify.go) use fsnotify, which watches one
+ *     folder at a time, so we add a watch per folder up to a budget. Past
+ *     that, a folder is watched once you expand it in the tree (ExpandDir).
+ *     The repositories' git folders are always watched.
+ * 
+ * Either way the backend turns what the OS reports into calls to changed()
+ * (or rescan() when the OS says events were lost). This file holds that
+ * shared part: working out which root and repository a path belongs to,
+ * dropping ignored paths, and collecting changes for a short moment
+ * (debounce) before sending one FsChanged and one GitChanged event. The
+ * frontend also refreshes git status whenever the window regains focus.
  * @module
  */
 
@@ -23,8 +32,8 @@
 import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
 
 /**
- * ExpandDir is called by the frontend when you open a folder in the tree, so
- * it is watched even when the budget ran out.
+ * ExpandDir is called by the frontend when you open a folder in the tree.
+ * On macOS there is nothing to do: FSEvents already watches every folder.
  */
 export function ExpandDir(rootID: string, rel: string): $CancellablePromise<void> {
     return $Call.ByID(3237952593, rootID, rel);

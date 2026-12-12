@@ -134,12 +134,19 @@ Start ─► cancel previous search ─► go run(...)
 
 ### `watcher.go`: WatcherService
 
-Watches the workspace's folders with [fsnotify](https://github.com/fsnotify/fsnotify) and emits `fs:changed` / `git:changed`.
+Watches the workspace's folders and emits `fs:changed` / `git:changed`. It has a shared core and two backends, picked at compile time by **build tags** (a `//go:build darwin` line at the top of a file means "only compile this on macOS"):
 
-- Operating systems watch **one folder at a time**, so `addTree` adds a watch for every non-ignored folder.
-- **On macOS this is expensive.** fsnotify uses *kqueue*, which needs an open file handle for every file in every watched folder. So we only watch up to a **budget** of folders (1,500 on macOS, 8,000 elsewhere). Past that, a folder is watched once you expand it in the tree (`ExpandDir`).
-- Each repository's `.git` folder is always watched. Anything happening inside it (`git add`, commit, checkout) becomes `git:changed` for that repository.
-- To cover edits in unwatched corners of very large repos, the frontend also refreshes git status whenever the window regains focus.
+| File | Used on | How it watches |
+|---|---|---|
+| `watcher.go` | everywhere | The shared core: works out which root and repository a changed path belongs to, drops ignored paths, and debounces. |
+| `watcher_darwin.go` | macOS | [FSEvents](https://developer.apple.com/documentation/coreservices/file_system_events) via [`fsnotify/fsevents`](https://github.com/fsnotify/fsevents). One recursive stream covers every root and every repository's git folder, using a handful of file handles however big the folders are. |
+| `watcher_fsnotify.go` | Linux, Windows | [fsnotify](https://github.com/fsnotify/fsnotify), which watches **one folder at a time**, so `addTree` adds a watch for every non-ignored folder, up to a budget of 8,000. Past that, a folder is watched once you expand it in the tree (`ExpandDir`; on macOS it does nothing). |
+
+- Anything happening inside a repository's git folder (`git add`, commit, checkout) becomes `git:changed` for that repository. A linked worktree's git folder lives inside the main repository's (`.git/worktrees/<name>`), so the deepest match wins. New files in `.git/objects` alone are ignored: they never change status by themselves.
+- **Attribute-only changes are ignored** (permissions, timestamps, extended attributes). On macOS even a read-only `git status` touches `.git/index` this way, and reacting to it once caused an endless `git status` loop (see [Bug 10](05-how-it-was-built.md#bug-10-git-status-several-times-a-second-while-idle)).
+- FSEvents reports changes inside ignored folders too (`node_modules`, `.venv`), so those are dropped with the same `.gitignore` matcher before anything is queued.
+- If macOS says it **lost events** (its queue overflowed), every folder of that root is reloaded and its repositories' status refreshed.
+- The frontend also refreshes git status whenever the window regains focus.
 - Changes are **debounced**: collected for 250 ms after the last one, then sent as one event. A `git checkout` touching 5,000 files produces one event, not 5,000.
 - A changed `.gitignore` clears the cached ignore rules.
 

@@ -102,6 +102,8 @@ fsnotify on macOS uses *kqueue*, which opens a file handle for **every file** in
 - always watch each repository's `.git` folder,
 - refresh git status when the window regains focus.
 
+This was replaced in v0.3.2 by FSEvents (see [Step 14](#step-14-fsevents-instead-of-kqueue-on-macos-v032)).
+
 ## Step 7: testing the real UI
 
 To test the actual UI against the real Go backend without clicking through a native window, the app was built in Wails **server mode**, where the same app runs as a local web server:
@@ -220,6 +222,23 @@ The editor store records each place you go (the file or diff, plus cursor and sc
 ### Go to definition
 
 Built in a parallel session. It looks in the current file's parse tree, then a workspace symbol index built from the same CodeMirror parsers used for highlighting (any name tagged as a definition is indexed, so it works for every highlighted language), then a text search for definition-like lines. Every jump is recorded in the back/forward history (`editor.jumpTo`), including jumps within one file, so ⌘[ and ⌘] step through definition jumps too.
+
+## Step 14: FSEvents instead of kqueue on macOS (v0.3.2)
+
+The budget from Step 6 had two problems on a workspace with two ~10,000-file worktrees: the app held thousands of open file handles, and the budget was spent in walk order, so the first worktree took nearly all of it. Edits deep in the second worktree weren't noticed until you expanded the folder or switched back to the window.
+
+**Fix:** on macOS the watcher now uses FSEvents, the system's recursive change feed. The watcher was split into a shared core (`watcher.go`) and two backends chosen by build tags: `watcher_darwin.go` (FSEvents) and `watcher_fsnotify.go` (unchanged fsnotify code for Linux and Windows). FSEvents uses cgo, which the Wails macOS build already needs. One stream covers every root plus any git folder outside them (linked worktrees keep theirs under the main repository's `.git/worktrees/`). Metadata-only events count as attribute changes and are ignored, just as `Chmod` was, so the `git status` loop from Bug 10 can't come back.
+
+Measured on two ~10,000-file worktrees (2,400 folders each):
+
+| | before (kqueue) | after (FSEvents) |
+|---|---|---|
+| open file handles | 7,805 (all in the first worktree) | 49 |
+| deep edit in the second worktree | not noticed | shown in ≈ 0.5 s |
+| memory footprint | 46 MB | 35 MB |
+| idle CPU, idle `git` runs | 0 | 0 |
+
+Two smaller bugs turned up while testing. A `git add` inside a worktree could refresh the main repository instead, because the worktree's git folder sits inside the main one and the first match won. And new files in `.git/objects` triggered refreshes that couldn't change anything.
 
 ## What's not built yet
 
