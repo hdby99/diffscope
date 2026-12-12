@@ -113,6 +113,7 @@ git --literal-pathspecs status --porcelain=v2 -z --branch --untracked-files=all 
 | `Start(query)` | starts a search and returns its ID immediately |
 | `Cancel(id)` | stops it |
 | `Engine()` | `"ripgrep"` or `"built-in"` |
+| `FindDefinitions(name)` | go-to-definition fallback (`definitions.go`): searches for definition-like lines such as `func name`, `class Name`, `const name =`, at most 50 results |
 
 How a search runs (`run` in `search.go`):
 

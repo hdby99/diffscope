@@ -197,6 +197,30 @@ In a modified file, a block of newly added lines got a green line tint *and* a s
 - **File types:** the icons of VS Code's default theme, Seti-UI (MIT). Only their data is vendored, in `frontend/src/lib/seti/` (`icons.json`, `definitions.json` and the licence), rather than installing the `seti-icons` package, which would have pulled an SVG optimiser and ~130 packages into the build. `lib/seti.ts` reimplements the small lookup (exact name, then extension, then partial match) and adds rules Seti lacks (`.svelte`, `go.mod`, `go.sum`, lock files). An earlier attempt with home-made coloured letter badges was rejected as looking childish; the Seti glyphs are single-colour and restrained.
 - `.svelte`, `.vue` and `.astro` files now get syntax highlighting through the HTML grammar, since CodeMirror ships no grammar for them.
 
+## Step 13: an idle CPU loop, back/forward, go-to-definition (v0.3.0)
+
+### Bug 10: `git status` several times a second while idle
+
+Diffscope kept running `git status` forever with nothing changing on disk. On macOS even a read-only `git status` (run with `GIT_OPTIONAL_LOCKS=0`) causes an attribute-change event on `.git/index`, which fsnotify reports as `Chmod`. The watcher treated any event inside `.git` as a git change, so every refresh triggered the next one.
+
+Measured with git's own trace (`GIT_TRACE2_EVENT`), on an idle workspace with a repo and a second worktree:
+
+| | before | after |
+|---|---|---|
+| `git status` runs in 30 s | 210 (7/s) | 0 |
+| time spent in git | ≈ 18% of a core | 0 |
+| app / web page CPU | 4.8% / 2.4% | 0% / 0.1% |
+
+**Fix:** `handle()` in `services/watcher.go` ignores events that are only `Chmod`; real changes arrive as Write, Create, Rename or Remove. `services/watcher_test.go` feeds `handle()` events directly and fails without the fix. Edits, staging and commits still update the Changes panel in about 0.3 s. Two hardening changes went with it: the git store merges overlapping refreshes and skips no-op updates, and open diffs reload only when their repository's status changed (or, for unstaged diffs, when the file itself changed on disk).
+
+### Back / forward
+
+The editor store records each place you go (the file or diff, plus cursor and scroll) whenever you activate a tab yourself. ⌘[ and ⌘] are handled in the window's capture phase so they work inside a code view too, and CodeMirror's indent bindings on those keys were removed. Going back reopens closed tabs and skips files that were deleted. Verified with a browser script covering 18 cases.
+
+### Go to definition
+
+Built in a parallel session. It looks in the current file's parse tree, then a workspace symbol index built from the same CodeMirror parsers used for highlighting (any name tagged as a definition is indexed, so it works for every highlighted language), then a text search for definition-like lines. Its ⌃- "return" stack predates back/forward and is kept as a quick way back from a jump.
+
 ## What's not built yet
 
 - **Export workspace to a file** (planned as optional).

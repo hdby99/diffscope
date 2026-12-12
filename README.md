@@ -31,6 +31,8 @@ Built with **Go** (backend) + **Svelte** (frontend) using **[Wails v3](https://v
 | **Search** | Searches every folder in the workspace, with regex / match case / whole word toggles, include and exclude globs, and a per-folder filter. Uses [ripgrep](https://github.com/BurntSushi/ripgrep) when installed, with a built-in fallback. |
 | **Changes** | Uncommitted changes per repository, split into **Staged** and **Changes** (unstaged). Click a file for a side-by-side diff. |
 | **Quick Open** | <kbd>⌘P</kbd> to jump to any file by typing part of its name. |
+| **Go to definition** | <kbd>⌘</kbd>-click a name, or press <kbd>F12</kbd>, to jump to where it's defined, in any highlighted language. Several matches open a picker. |
+| **Back / forward** | <kbd>⌘[</kbd> and <kbd>⌘]</kbd> (or the ‹ › buttons) step through the files and diffs you've viewed, restoring the cursor and scroll position. |
 | **Live refresh** | Edit files elsewhere or run `git add` in a terminal and the tree, open files and Changes panel update by themselves. |
 
 ## Quick start
@@ -62,6 +64,9 @@ On Windows and Linux use <kbd>Ctrl</kbd> where this says <kbd>⌘</kbd>.
 | <kbd>⌘F</kbd>, <kbd>⌘G</kbd> | Find in file, go to line |
 | <kbd>⌘W</kbd>, <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | Close tab, next tab |
 | <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> | Previous / next change in a diff |
+| <kbd>⌘[</kbd> / <kbd>⌘]</kbd> | Go back / forward (also the mouse's back and forward buttons) |
+| <kbd>⌘</kbd>-click or <kbd>F12</kbd> | Go to definition |
+| <kbd>Ctrl</kbd>+<kbd>-</kbd> | Return from the last go-to-definition jump |
 | Arrow keys, <kbd>Enter</kbd> | Move around the file tree, open |
 
 Every file or diff you open gets its own tab and stays open until you close it.
