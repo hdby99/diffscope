@@ -33,7 +33,7 @@ Diffscope is **two programs in one app**. A **Go program** (the backend) does ev
 
 - **Browsers can't read your disk freely**, and shouldn't. Go can, and it's fast at it.
 - **Web tech is great at drawing UIs.** CodeMirror alone gives us an excellent code viewer and diff view for free.
-- **Wails instead of Electron:** Electron bundles a whole copy of Chromium (about 150 MB). Wails uses the web view your operating system already has, so the app is about 12 MB and starts fast.
+- **Wails instead of Electron:** Electron bundles a whole copy of Chromium (about 150 MB). Wails uses the web view your operating system already has, so the app is small (about a 9 MB download, 22 MB installed for both Apple Silicon and Intel) and starts fast.
 
 ## How the two sides talk
 

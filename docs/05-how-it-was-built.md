@@ -6,7 +6,7 @@ This is the build in the order it actually happened, including the decisions and
 
 | Question | Decision | Why |
 |---|---|---|
-| Desktop framework | **Wails v3** (3.1) | Uses the system web view: ~12 MB app instead of Electron's ~150 MB. v3 was stable at the time, and v2 is in maintenance mode. |
+| Desktop framework | **Wails v3** (3.1) | Uses the system web view: a ~22 MB universal app (~9 MB download) instead of Electron's ~150 MB. v3 was stable at the time, and v2 is in maintenance mode. |
 | Frontend | **Svelte 5 + TypeScript** | Small, fast, little boilerplate, and has an official Wails template. |
 | Code viewer | **CodeMirror 6** | Lighter than Monaco (VS Code's editor), only renders visible lines, works well in Safari's engine, and has an official side-by-side diff view (`@codemirror/merge`). |
 | Git | **Call the `git` program** | Faster and more complete than a Go re-implementation, and gives exactly what you'd see in a terminal. |

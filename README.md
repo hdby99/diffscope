@@ -6,7 +6,7 @@ A **read-only** desktop code viewer for your local folders. Browse a file tree, 
 
 **[Download the latest release](https://github.com/hdby99/diffscope/releases/latest)** (macOS 12+, Apple Silicon and Intel)
 
-Built with **Go** (backend) + **Svelte** (frontend) using **[Wails v3](https://v3.wails.io)**, which turns the two into one small native app (about 12 MB on macOS). It's designed to feel like a Mac app: a translucent sidebar, your System Settings accent colour, native scrollbars and an Xcode-style dark code theme.
+Built with **Go** (backend) + **Svelte** (frontend) using **[Wails v3](https://v3.wails.io)**, which turns the two into one small native app (about a 9 MB download on macOS, 22 MB installed, covering both Apple Silicon and Intel). It's designed to feel like a Mac app: a translucent sidebar, your System Settings accent colour, native scrollbars and an Xcode-style dark code theme.
 
 ## Screenshots
 
