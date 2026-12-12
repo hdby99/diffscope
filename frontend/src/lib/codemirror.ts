@@ -111,7 +111,9 @@ export function viewerExtensions(opts: { roomy?: boolean } = {}): Extension[] {
     highlightSelectionMatches(),
     search({ top: true }),
     EditorState.readOnly.of(true),
-    keymap.of([...searchKeymap, ...foldKeymap, ...defaultKeymap, { key: 'Mod-g', run: gotoLine }]),
+    // Mod-[ / Mod-] are the app's back/forward; in CodeMirror they would indent,
+    // which a read-only viewer doesn't need.
+    keymap.of([...searchKeymap, ...foldKeymap, ...defaultKeymap.filter((b) => b.key !== 'Mod-[' && b.key !== 'Mod-]'), { key: 'Mod-g', run: gotoLine }]),
     syntaxHighlighting(syntax),
     Prec.highest(appTheme),
     opts.roomy ? Prec.highest(roomyLines) : [],

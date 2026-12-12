@@ -76,6 +76,7 @@
         if (my !== token || !view) return
         view.scrollDOM.scrollTop = keepScroll
         if (tab.reveal && !sameFile) revealNow()
+        else if (tab.cursorAt && !sameFile) placeCursor()
       })
     } catch (e) {
       if (my !== token) return
@@ -92,6 +93,17 @@
     const r = tab.reveal
     if (r && r.n !== lastReveal && loadedKey === tab.id) revealNow()
   })
+
+  // Back/forward: put the cursor where it was, keeping the restored scroll.
+  function placeCursor() {
+    const c = tab.cursorAt
+    if (!view || !c) return
+    const doc = view.state.doc
+    const line = doc.line(Math.min(Math.max(1, c.line), doc.lines))
+    const pos = Math.min(line.from + Math.max(0, c.col - 1), line.to)
+    view.dispatch({ selection: EditorSelection.cursor(pos) })
+    tab.cursorAt = undefined // once: later visits keep wherever you moved since
+  }
 
   function revealNow() {
     const r = tab.reveal

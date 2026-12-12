@@ -51,6 +51,10 @@
 <div class="area">
   <!-- The tab bar sits in the title-bar row; its empty space drags the window. -->
   <div class="tabs" bind:this={bar} role="tablist" style="--wails-draggable: drag">
+    <div class="nav" style="--wails-draggable: no-drag">
+      <button class="icon-btn" title="Go Back ({key('[')})" aria-label="Go back" disabled={!editor.canGoBack} onclick={() => editor.back()}><Icon name="chevronLeft" size={15} /></button>
+      <button class="icon-btn" title="Go Forward ({key(']')})" aria-label="Go forward" disabled={!editor.canGoForward} onclick={() => editor.forward()}><Icon name="chevronRight" size={15} /></button>
+    </div>
     {#each editor.tabs as t (t.id)}
       {@const st = status(t)}
       <div
@@ -105,6 +109,9 @@
     background: var(--bg-chrome); box-shadow: inset 0 -0.5px 0 var(--border-strong);
   }
   .tabs::-webkit-scrollbar { display: none; }
+  /* Back / forward: pinned at the start of the tab bar while tabs scroll. */
+  .nav { position: sticky; left: -8px; z-index: 1; display: flex; gap: 0; flex-shrink: 0; margin-left: -8px; padding: 0 6px 0 8px; background: var(--bg-chrome); align-self: stretch; align-items: center; }
+  .nav .icon-btn:disabled { opacity: 0.3; background: none; }
   .tab {
     display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px 0 6px;
     min-width: 0; max-width: 240px; flex-shrink: 0; border-radius: 6px; color: var(--text-muted);

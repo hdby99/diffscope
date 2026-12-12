@@ -63,7 +63,9 @@
         return
       }
 
-      const keepScroll = sameTab ? (scroller()?.scrollTop ?? 0) : 0
+      // Same diff reloading: keep the current position. Another diff: go back
+      // to where it was last scrolled (tracked on the tab, used by back/forward).
+      const keepScroll = sameTab ? (scroller()?.scrollTop ?? 0) : (tab.scrollTop ?? 0)
       pair = dp
       teardown()
       shownFor = id
@@ -97,6 +99,10 @@
         const el = scroller()
         if (keepScroll && el) el.scrollTop = keepScroll
         else if (merge) goToNextChunk(merge.b)
+        // Remember the scroll position on the tab, for back/forward.
+        el?.addEventListener('scroll', () => {
+          if (shownFor === id && scroller() === el) editor.setScroll(id, el.scrollTop)
+        })
       })
     } catch (e) {
       if (my === token) error = errorText(e)

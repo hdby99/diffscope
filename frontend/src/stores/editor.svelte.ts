@@ -3,7 +3,8 @@
 // "Preview" tabs work like in VS Code: single-clicking a file opens it in a
 // temporary tab (shown in italics) that the next single-click replaces.
 // Double-clicking, or scrolling in it, keeps it open for good.
-import { fileKey, type FileChange, type Workspace, type OpenFile } from '../lib/api'
+import { FileService, fileKey, type FileChange, type Workspace, type OpenFile } from '../lib/api'
+import { git } from './git.svelte'
 
 export type Reveal = { line: number; col: number; len: number; n: number }
 
@@ -15,6 +16,8 @@ export type FileTab = {
   preview: boolean
   scrollTop: number
   reveal?: Reveal
+  /** Set by back/forward: put the cursor here (without scrolling) once loaded. */
+  cursorAt?: { line: number; col: number; n: number }
 }
 
 export type DiffTab = {
@@ -24,13 +27,46 @@ export type DiffTab = {
   change: FileChange
   mode: 'staged' | 'unstaged'
   preview: boolean
+  scrollTop?: number
 }
 
 export type Tab = FileTab | DiffTab
 
+/**
+ * One step of back/forward history: just a location (which tab, plus cursor
+ * line and scroll position). Never file contents or editor state, so 100
+ * entries take a few kilobytes.
+ */
+export type NavEntry =
+  | { kind: 'file'; rootId: string; path: string; line: number; col: number; scrollTop: number }
+  | { kind: 'diff'; repoId: string; change: FileChange; mode: 'staged' | 'unstaged'; scrollTop: number }
+
+const MAX_HISTORY = 100
+
 class EditorStore {
   tabs = $state<Tab[]>([])
-  activeId = $state<string | null>(null)
+  private _activeId = $state<string | null>(null)
+
+  /**
+   * The active tab. Assigning it (clicking a tab, opening a file or diff,
+   * Quick Open, a search result, ⌃Tab) is a user navigation and is recorded
+   * in back/forward history. Internal changes (closing a tab, restoring a
+   * workspace, back/forward itself) write _activeId directly instead.
+   */
+  get activeId() {
+    return this._activeId
+  }
+  set activeId(id: string | null) {
+    if (id && id !== this._activeId) this.record(id)
+    this._activeId = id
+  }
+
+  // ---- back/forward history ----
+  history = $state.raw<NavEntry[]>([])
+  historyIndex = $state(-1)
+  private navigating = false
+  canGoBack = $derived(this.historyIndex > 0)
+  canGoForward = $derived(this.historyIndex >= 0 && this.historyIndex < this.history.length - 1)
   /** Cursor position in the active file, for the status bar. */
   cursor = $state({ line: 1, col: 1 })
   /** Bumped per file when it changes on disk, so viewers reload it. */
@@ -94,7 +130,7 @@ class EditorStore {
     const i = this.tabs.findIndex((t) => t.id === id)
     if (i < 0) return
     this.tabs.splice(i, 1)
-    if (this.activeId === id) this.activeId = this.tabs[Math.min(i, this.tabs.length - 1)]?.id ?? null
+    if (this._activeId === id) this._activeId = this.tabs[Math.min(i, this.tabs.length - 1)]?.id ?? null
   }
 
   closeOthers(id: string) {
@@ -104,7 +140,7 @@ class EditorStore {
 
   closeAll() {
     this.tabs = []
-    this.activeId = null
+    this._activeId = null
   }
 
   cycle(dir: 1 | -1) {
@@ -115,7 +151,7 @@ class EditorStore {
 
   setScroll(id: string, top: number) {
     const t = this.tabs.find((t) => t.id === id)
-    if (t?.kind === 'file' && Math.abs(t.scrollTop - top) > 1) t.scrollTop = top
+    if (t && Math.abs((t.scrollTop ?? 0) - top) > 1) t.scrollTop = top
   }
 
   /** Drop tabs whose root folder was removed from the workspace. */
@@ -123,7 +159,15 @@ class EditorStore {
     const keep = this.tabs.filter((t) => (t.kind === 'file' ? rootIds.has(t.rootId) : repoIds.has(t.repoId)))
     if (keep.length !== this.tabs.length) {
       this.tabs = keep
-      if (!keep.some((t) => t.id === this.activeId)) this.activeId = keep[0]?.id ?? null
+      if (!keep.some((t) => t.id === this._activeId)) this._activeId = keep[0]?.id ?? null
+    }
+    // Forget history entries in folders or repositories that are gone.
+    const cur = this.history[this.historyIndex]
+    const live = this.history.filter((e) => (e.kind === 'file' ? rootIds.has(e.rootId) : repoIds.has(e.repoId)))
+    if (live.length !== this.history.length) {
+      this.history = live
+      const at = cur ? live.indexOf(cur) : -1
+      this.historyIndex = at >= 0 ? at : live.length - 1
     }
   }
 
@@ -132,8 +176,11 @@ class EditorStore {
     const files: OpenFile[] = ws?.ui?.openFiles ?? []
     this.tabs = files.map((f) => ({ kind: 'file', id: 'f:' + fileKey(f.rootId, f.path), rootId: f.rootId, path: f.path, preview: false, scrollTop: f.scrollTop ?? 0 }))
     const a = ws?.ui?.activeFile
-    this.activeId = a ? 'f:' + fileKey(a.rootId, a.path) : (this.tabs[0]?.id ?? null)
-    if (!this.tabs.some((t) => t.id === this.activeId)) this.activeId = this.tabs[0]?.id ?? null
+    this._activeId = a ? 'f:' + fileKey(a.rootId, a.path) : (this.tabs[0]?.id ?? null)
+    if (!this.tabs.some((t) => t.id === this._activeId)) this._activeId = this.tabs[0]?.id ?? null
+    // History is per session and per workspace: start fresh.
+    this.history = []
+    this.historyIndex = -1
   }
 
   /** What gets saved: open file tabs (diffs aren't saved, they go stale). */
@@ -142,6 +189,127 @@ class EditorStore {
     const act = this.active
     const activeFile = act?.kind === 'file' ? { rootId: act.rootId, path: act.path } : null
     return { openFiles, activeFile }
+  }
+
+  /** The history location of an open tab. */
+  private locationOf(id: string | null): NavEntry | null {
+    const t = this.tabs.find((t) => t.id === id)
+    if (!t) return null
+    if (t.kind === 'file') {
+      const here = id === this._activeId
+      return { kind: 'file', rootId: t.rootId, path: t.path, line: here ? this.cursor.line : 1, col: here ? this.cursor.col : 1, scrollTop: t.scrollTop }
+    }
+    return { kind: 'diff', repoId: t.repoId, change: t.change, mode: t.mode, scrollTop: t.scrollTop ?? 0 }
+  }
+
+  private static same(a: NavEntry | undefined, b: NavEntry | undefined) {
+    if (!a || !b || a.kind !== b.kind) return false
+    if (a.kind === 'file' && b.kind === 'file') return a.rootId === b.rootId && a.path === b.path
+    if (a.kind === 'diff' && b.kind === 'diff') return a.repoId === b.repoId && a.mode === b.mode && a.change.path === b.change.path
+    return false
+  }
+
+  /** Save the latest cursor and scroll of the active tab into the current entry. */
+  private captureCurrent() {
+    const here = this.locationOf(this._activeId)
+    const cur = this.history[this.historyIndex]
+    if (here && EditorStore.same(cur, here)) {
+      const copy = this.history.slice()
+      copy[this.historyIndex] = here
+      this.history = copy
+    }
+  }
+
+  /** Called when the user activates another tab: add it to the history. */
+  private record(nextId: string) {
+    if (this.navigating) return
+    const next = this.locationOf(nextId)
+    if (!next) return
+    this.captureCurrent()
+    // Going somewhere new after going back drops the forward entries.
+    let list = this.history.slice(0, this.historyIndex + 1)
+    // Make sure the tab we're leaving is the current entry (it may not be,
+    // e.g. after a tab was closed or right after a workspace opened).
+    const here = this.locationOf(this._activeId)
+    if (here && !EditorStore.same(list.at(-1), here)) list.push(here)
+    if (!EditorStore.same(list.at(-1), next)) list.push(next)
+    if (list.length > MAX_HISTORY) list = list.slice(list.length - MAX_HISTORY)
+    this.history = list
+    this.historyIndex = list.length - 1
+  }
+
+  private goBusy = false
+
+  /** Go back (-1) or forward (+1). Entries that can't be opened any more are dropped. */
+  async go(dir: -1 | 1) {
+    if (this.goBusy) return
+    this.goBusy = true
+    try {
+      this.captureCurrent()
+      let i = this.historyIndex + dir
+      while (i >= 0 && i < this.history.length) {
+        const entry = this.history[i]
+        if (await this.openEntry(entry)) {
+          this.historyIndex = this.history.indexOf(entry)
+          return
+        }
+        // Gone (file deleted, folder removed, change no longer in git status):
+        // drop it and keep going in the same direction.
+        const list = this.history.slice()
+        list.splice(i, 1)
+        this.history = list
+        if (i < this.historyIndex) this.historyIndex--
+        if (dir < 0) i--
+      }
+    } finally {
+      this.goBusy = false
+    }
+  }
+
+  back = () => this.go(-1)
+  forward = () => this.go(1)
+
+  /** Reopen a history entry and restore its position. False if it's gone. */
+  private async openEntry(e: NavEntry): Promise<boolean> {
+    if (e.kind === 'file') {
+      // Cheap existence check: list the parent folder (no file contents read).
+      const slash = e.path.lastIndexOf('/')
+      const dir = slash < 0 ? '' : e.path.slice(0, slash)
+      const name = e.path.slice(slash + 1)
+      try {
+        const entries = (await FileService.ListDir(e.rootId, dir, true)) ?? []
+        if (!entries.some((x) => x.name === name && !x.isDir)) return false
+      } catch {
+        return false
+      }
+      this.navigating = true
+      try {
+        this.openFile(e.rootId, e.path)
+      } finally {
+        this.navigating = false
+      }
+      const tab = this.tabs.find((t) => t.id === 'f:' + fileKey(e.rootId, e.path)) as FileTab | undefined
+      if (tab) {
+        tab.reveal = undefined // restore the exact spot, not an old search hit
+        tab.scrollTop = e.scrollTop
+        tab.cursorAt = { line: e.line, col: e.col, n: (tab.cursorAt?.n ?? 0) + 1 }
+      }
+      return true
+    }
+    // A diff: the change must still be in git status.
+    const repo = git.repoById(e.repoId)
+    const list = e.mode === 'staged' ? repo?.staged : repo?.unstaged
+    const change = list?.find((c) => c.path === e.change.path)
+    if (!change) return false
+    this.navigating = true
+    try {
+      this.openDiff(e.repoId, change, e.mode)
+    } finally {
+      this.navigating = false
+    }
+    const tab = this.tabs.find((t) => t.id === `d:${e.mode}:${e.repoId}:${change.path}`)
+    if (tab) tab.scrollTop = e.scrollTop
+    return true
   }
 
   bumpFile(rootId: string, path: string) {

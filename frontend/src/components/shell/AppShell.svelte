@@ -22,6 +22,10 @@
     else if (mod(e) && e.shiftKey && k === 'g') layout.showTab('changes')
     else if (e.ctrlKey && !e.metaKey && k === 'r') layout.switcher = true
     else if (mod(e) && k === 'w') editor.activeId && editor.close(editor.activeId)
+    // Back / forward through viewed files and diffs. Handled here, in the
+    // capture phase, so it also works while focus is inside a CodeMirror view.
+    else if (mod(e) && !e.shiftKey && !e.altKey && (e.code === 'BracketLeft' || e.key === '[')) void editor.back()
+    else if (mod(e) && !e.shiftKey && !e.altKey && (e.code === 'BracketRight' || e.key === ']')) void editor.forward()
     else if (e.ctrlKey && e.key === 'Tab') editor.cycle(e.shiftKey ? -1 : 1)
     else return
     e.preventDefault()
@@ -44,7 +48,16 @@
   }
 </script>
 
-<svelte:window onkeydowncapture={onkeydown} />
+<!-- Mouse back/forward buttons (buttons 3 and 4), where the webview reports them. -->
+<svelte:window
+  onkeydowncapture={onkeydown}
+  onmouseup={(e) => {
+    if (e.button === 3) void editor.back()
+    else if (e.button === 4) void editor.forward()
+    else return
+    e.preventDefault()
+  }}
+/>
 
 <div class="shell">
   <div class="main" style="grid-template-columns: {layout.sidebarWidth}px 1px 1fr">
