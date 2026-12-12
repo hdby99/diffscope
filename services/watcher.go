@@ -3,12 +3,9 @@ package services
 import (
 	"io/fs"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"sync"
 	"time"
-
-	"github.com/fsnotify/fsnotify"
 
 	"diffscope/internal/pathguard"
 )
@@ -17,24 +14,33 @@ import (
 // in another editor or run `git add` in a terminal) and tells the frontend, so
 // the tree, open files and Changes panel stay current.
 //
-// It uses fsnotify, which wraps each operating system's file-change API.
-// Those APIs watch one folder at a time, so we add a watch per folder.
+// There are two backends, picked at compile time with Go build tags:
 //
-// Big repositories: on macOS fsnotify uses "kqueue", which needs an open file
-// handle for every file in every watched folder. To avoid running out of
-// handles we watch folders recursively only up to a budget. Past that, a
-// folder is watched once you expand it in the tree (ExpandDir). The
-// repositories' .git folders are always watched, and the frontend also
-// refreshes git status whenever the window regains focus.
+//   - macOS (watcher_darwin.go) uses FSEvents, the system's recursive change
+//     feed. One stream covers every workspace root and every repository's git
+//     folder completely, using a handful of file handles however big the
+//     folders are. ExpandDir does nothing there.
+//
+//   - Linux and Windows (watcher_fsnotify.go) use fsnotify, which watches one
+//     folder at a time, so we add a watch per folder up to a budget. Past
+//     that, a folder is watched once you expand it in the tree (ExpandDir).
+//     The repositories' git folders are always watched.
+//
+// Either way the backend turns what the OS reports into calls to changed()
+// (or rescan() when the OS says events were lost). This file holds that
+// shared part: working out which root and repository a path belongs to,
+// dropping ignored paths, and collecting changes for a short moment
+// (debounce) before sending one FsChanged and one GitChanged event. The
+// frontend also refreshes git status whenever the window regains focus.
 type WatcherService struct {
 	state *State
 	emit  Emitter
 
-	mu      sync.Mutex
-	w       *fsnotify.Watcher
-	watched map[string]bool // absolute folder paths being watched
-	budget  int
-	gitDirs map[string]string // .git folder -> repo ID
+	mu sync.Mutex // guards the backend's fields while starting and stopping
+	backend
+
+	gitMu   sync.RWMutex
+	gitDirs map[string]string // git folder -> repo ID
 
 	pendingMu sync.Mutex
 	pending   map[string]*RootChange // root ID -> changes waiting to be sent
@@ -46,62 +52,8 @@ type WatcherService struct {
 // of files) into one event.
 const debounce = 250 * time.Millisecond
 
-func dirBudget() int {
-	if runtime.GOOS == "darwin" {
-		return 1500
-	}
-	return 8000
-}
-
 func NewWatcherService(state *State, emit Emitter) *WatcherService {
 	return &WatcherService{state: state, emit: emit}
-}
-
-// restart is called when the workspace changes: stop watching the old
-// folders and start on the new ones.
-func (s *WatcherService) restart(ws *Workspace) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.w != nil {
-		s.w.Close()
-		s.w = nil
-	}
-	if ws == nil {
-		return
-	}
-	w, err := fsnotify.NewWatcher()
-	if err != nil {
-		return
-	}
-	s.w, s.watched, s.budget, s.gitDirs = w, map[string]bool{}, dirBudget(), map[string]string{}
-
-	for _, repo := range s.state.Repos() {
-		if w.Add(repo.GitDir) == nil {
-			s.gitDirs[repo.GitDir] = repo.ID
-		}
-	}
-	for _, root := range s.state.Roots() {
-		s.addTree(root, root.Path)
-	}
-	go s.loop(w)
-}
-
-// ExpandDir is called by the frontend when you open a folder in the tree, so
-// it is watched even when the budget ran out.
-func (s *WatcherService) ExpandDir(rootID, rel string) {
-	root, ok := s.state.Root(rootID)
-	if !ok {
-		return
-	}
-	abs, err := pathguard.Resolve(root.Path, rel)
-	if err != nil {
-		return
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.w != nil && !s.watched[abs] && s.w.Add(abs) == nil {
-		s.watched[abs] = true
-	}
 }
 
 // ServiceShutdown stops watching when the app quits.
@@ -110,100 +62,119 @@ func (s *WatcherService) ServiceShutdown() error {
 	return nil
 }
 
-// addTree watches dir and its non-ignored sub-folders while budget remains.
-// Caller holds s.mu.
-func (s *WatcherService) addTree(root Root, dir string) {
-	m := s.state.Matcher(root.ID)
-	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || !d.IsDir() {
-			return nil
-		}
-		rel := pathguard.ToSlashRel(root.Path, p)
-		if d.Name() == ".git" || (rel != "" && m != nil && m.Ignored(rel, true)) {
-			return filepath.SkipDir
-		}
-		if s.budget <= 0 {
-			return filepath.SkipAll
-		}
-		if !s.watched[p] {
-			if err := s.w.Add(p); err != nil {
-				s.budget = 0 // out of handles: stop adding
-				return filepath.SkipAll
-			}
-			s.watched[p] = true
-			s.budget--
-		}
-		return nil
-	})
+// change is one thing a backend saw happen to a path.
+type change struct {
+	path string // absolute path, using the same spelling as the root's Path
+
+	// attrOnly: only metadata changed (permissions, timestamps, extended
+	// attributes, owner), not the contents or the name. These are ignored.
+	// On macOS even a read-only `git status` (which we run with
+	// GIT_OPTIONAL_LOCKS=0) touches .git/index and some tracked files in a way
+	// the OS reports as an attribute change. Reacting to it made every status
+	// refresh trigger the next one: a loop running `git status` several times
+	// a second while idle. Real changes (staging, commits, checkouts, edits)
+	// are reported as writes, creations, renames or removals. A change to
+	// only the executable bit is still picked up by the git refresh that runs
+	// when the window regains focus.
+	attrOnly bool
+
+	created bool // the path was created (the fsnotify backend may need to watch a new folder)
+	isDir   bool // the path is known to be a folder (used for ignore rules)
 }
 
-func (s *WatcherService) loop(w *fsnotify.Watcher) {
-	for {
-		select {
-		case ev, ok := <-w.Events:
-			if !ok {
-				return
-			}
-			s.handle(ev)
-		case _, ok := <-w.Errors:
-			if !ok {
-				return
-			}
+func (s *WatcherService) setGitDirs(m map[string]string) {
+	s.gitMu.Lock()
+	s.gitDirs = m
+	s.gitMu.Unlock()
+}
+
+// gitRepoFor returns the repository (and its git folder) whose git folder
+// contains path. Git folders can nest: a linked worktree's lives inside the
+// main repository's (.git/worktrees/<name>), so the deepest match wins.
+func (s *WatcherService) gitRepoFor(path string) (repoID, gitDir string, ok bool) {
+	s.gitMu.RLock()
+	defer s.gitMu.RUnlock()
+	best, bestID := "", ""
+	for gitDir, repoID := range s.gitDirs {
+		if pathguard.Within(gitDir, path) && len(gitDir) > len(best) {
+			best, bestID = gitDir, repoID
 		}
 	}
+	return bestID, best, best != ""
 }
 
-func (s *WatcherService) handle(ev fsnotify.Event) {
-	// Ignore attribute-only changes. On macOS even a read-only `git status`
-	// (which we run with GIT_OPTIONAL_LOCKS=0) touches .git/index and some
-	// tracked files in a way kqueue reports as NOTE_ATTRIB, which fsnotify
-	// passes on as Chmod. Reacting to it made every status refresh trigger the
-	// next one: a loop running `git status` several times a second while idle.
-	// Real changes (staging, commits, checkouts, edits) arrive as Write,
-	// Create, Rename or Remove. A change to only the executable bit is still
-	// picked up by the git refresh that runs when the window regains focus.
-	if ev.Op == fsnotify.Chmod {
+// changed turns one reported change into pending root changes and repo IDs.
+func (s *WatcherService) changed(c change) {
+	if c.attrOnly {
 		return
 	}
 
-	// Inside a .git folder? Then only git status may have changed.
-	s.mu.Lock()
-	for gitDir, repoID := range s.gitDirs {
-		if pathguard.Within(gitDir, ev.Name) {
-			s.mu.Unlock()
+	// Inside a git folder? Then only git status may have changed.
+	if repoID, gitDir, ok := s.gitRepoFor(c.path); ok {
+		// New objects alone (written by `git add`, fetch or gc) don't change
+		// status; the index, HEAD and ref updates that matter come separately.
+		if !pathguard.Within(filepath.Join(gitDir, "objects"), c.path) {
 			s.queue("", "", false, repoID)
-			return
 		}
+		return
 	}
-	s.mu.Unlock()
 
-	if filepath.Base(ev.Name) == ".gitignore" {
+	if filepath.Base(c.path) == ".gitignore" {
 		s.state.InvalidateIgnores()
 	}
 	for _, root := range s.state.Roots() {
-		if !pathguard.Within(root.Path, ev.Name) {
+		if !pathguard.Within(root.Path, c.path) {
 			continue
 		}
-		rel := pathguard.ToSlashRel(root.Path, ev.Name)
-		if m := s.state.Matcher(root.ID); m != nil && m.Ignored(rel, false) {
+		rel := pathguard.ToSlashRel(root.Path, c.path)
+		if m := s.state.Matcher(root.ID); m != nil && m.Ignored(rel, c.isDir) {
 			continue
 		}
-		// A new folder appeared: watch it too.
-		if ev.Has(fsnotify.Create) && isDir(ev.Name) {
-			s.mu.Lock()
-			if s.w != nil {
-				if s.budget <= 0 {
-					s.budget = 1 // always watch new folders directly under watched ones
-				}
-				s.addTree(root, ev.Name)
-			}
-			s.mu.Unlock()
+		if c.created {
+			s.watchNewDir(root, c.path)
 		}
 		s.queue(root.ID, rel, true, root.RepoID)
 		// The file may also belong to a repository nested inside this root.
 		if root.RepoID == "" {
 			for _, repo := range s.state.Repos() {
-				if pathguard.Within(repo.Top, ev.Name) {
+				if pathguard.Within(repo.Top, c.path) {
+					s.queue("", "", false, repo.ID)
+				}
+			}
+		}
+	}
+}
+
+// rescan is called when the OS says some events were lost under path: reload
+// every folder of each root that path touches and refresh their repositories'
+// status, since we can't know what changed.
+func (s *WatcherService) rescan(path string) {
+	if repoID, _, ok := s.gitRepoFor(path); ok {
+		s.queue("", "", false, repoID)
+		return
+	}
+	for _, root := range s.state.Roots() {
+		if !pathguard.Within(root.Path, path) && !pathguard.Within(path, root.Path) {
+			continue
+		}
+		m := s.state.Matcher(root.ID)
+		var dirs []string
+		_ = filepath.WalkDir(root.Path, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || !d.IsDir() {
+				return nil
+			}
+			rel := pathguard.ToSlashRel(root.Path, p)
+			if d.Name() == ".git" || (rel != "" && m != nil && m.Ignored(rel, true)) {
+				return filepath.SkipDir
+			}
+			dirs = append(dirs, rel)
+			return nil
+		})
+		s.queueDirs(root.ID, dirs)
+		// Its repository, or the repositories nested inside it.
+		for _, repo := range s.state.Repos() {
+			for _, id := range repo.RootIDs {
+				if id == root.ID {
 					s.queue("", "", false, repo.ID)
 				}
 			}
@@ -215,15 +186,9 @@ func (s *WatcherService) handle(ev fsnotify.Event) {
 func (s *WatcherService) queue(rootID, rel string, isFS bool, repoID string) {
 	s.pendingMu.Lock()
 	defer s.pendingMu.Unlock()
-	if s.pending == nil {
-		s.pending, s.repos = map[string]*RootChange{}, map[string]bool{}
-	}
+	s.ensurePending()
 	if isFS {
-		rc := s.pending[rootID]
-		if rc == nil {
-			rc = &RootChange{RootID: rootID}
-			s.pending[rootID] = rc
-		}
+		rc := s.rootChange(rootID)
 		rc.Files = appendUnique(rc.Files, rel)
 		parent := filepath.ToSlash(filepath.Dir(filepath.FromSlash(rel)))
 		if parent == "." {
@@ -234,6 +199,47 @@ func (s *WatcherService) queue(rootID, rel string, isFS bool, repoID string) {
 	if repoID != "" {
 		s.repos[repoID] = true
 	}
+	s.restartTimer()
+}
+
+// queueDirs records folders to reload in full (after lost events). Unlike
+// queue it has no cap: every loaded folder in the list gets reloaded.
+func (s *WatcherService) queueDirs(rootID string, dirs []string) {
+	s.pendingMu.Lock()
+	defer s.pendingMu.Unlock()
+	s.ensurePending()
+	rc := s.rootChange(rootID)
+	seen := make(map[string]bool, len(rc.Dirs)+len(dirs))
+	for _, d := range rc.Dirs {
+		seen[d] = true
+	}
+	for _, d := range dirs {
+		if !seen[d] {
+			seen[d] = true
+			rc.Dirs = append(rc.Dirs, d)
+		}
+	}
+	s.restartTimer()
+}
+
+// Callers of the helpers below hold s.pendingMu.
+
+func (s *WatcherService) ensurePending() {
+	if s.pending == nil {
+		s.pending, s.repos = map[string]*RootChange{}, map[string]bool{}
+	}
+}
+
+func (s *WatcherService) rootChange(rootID string) *RootChange {
+	rc := s.pending[rootID]
+	if rc == nil {
+		rc = &RootChange{RootID: rootID}
+		s.pending[rootID] = rc
+	}
+	return rc
+}
+
+func (s *WatcherService) restartTimer() {
 	if s.timer != nil {
 		s.timer.Stop()
 	}
