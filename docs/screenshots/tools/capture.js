@@ -75,7 +75,8 @@ async function scrollEditorTo(page, text) {
   await page.focus('.query input')
   await page.keyboard.type('Emitter', { delay: 20 })
   await sleep(1500)
-  await clickByText(page, 'button.row.match', '', 2)
+  // Open the definition itself (match rows read "<line number><line text>").
+  await page.evaluate(() => [...document.querySelectorAll('button.row.match')].find((b) => /type Emitter +func/.test(b.textContent)).click())
   await sleep(1000)
   await page.screenshot({ path: `${OUT}/03-search.png` })
 

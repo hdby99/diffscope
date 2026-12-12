@@ -176,3 +176,6 @@ go test ./...
 | `internal/store/store_test.go` | save and reload, debouncing, corrupt-file backup |
 | `internal/textutil/textutil_test.go` | binary detection, decoding, line endings, truncation |
 | `services/services_test.go` | status parsing from recorded git output; **a real temporary git repo** with staged, unstaged, renamed, deleted and untracked files, checking every diff side; ignore rules in the tree and Quick Open; two roots in one repo; labels, rename, missing folders, delete (and that folders survive); both search engines; UTF-16 columns; globs |
+| `services/watcher_test.go` | the watcher's shared core, fed changes directly: attribute-only changes ignored, git-folder and file changes reported, new git objects and ignored folders dropped, the deepest git folder wins, lost events reload the whole root |
+| `services/watcher_darwin_test.go` (macOS) | FSEvents flag mapping; a real stream seeing a file 11 folders deep behind 1,600 others; a commit visible only through a linked worktree's git folder |
+| `services/watcher_fsnotify_test.go` (Linux, Windows) | `Chmod`-only events ignored; real git and file changes reported |
