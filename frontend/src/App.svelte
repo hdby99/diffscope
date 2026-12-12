@@ -30,11 +30,17 @@
       tree.onFsChanged(ev)
       const open = new Set(editor.tabs.map((t) => (t.kind === 'file' ? fileKey(t.rootId, t.path) : '')))
       for (const ch of ev.changes ?? []) for (const f of ch.files ?? []) if (open.has(fileKey(ch.rootId, f))) editor.bumpFile(ch.rootId, f)
+      // An open unstaged diff shows the file on disk, which may change while
+      // its git status stays the same ("M"); reload just those diffs.
+      const edited = new Set((ev.changes ?? []).flatMap((ch) => (ch.files ?? []).map((f) => fileKey(ch.rootId, f))))
+      for (const t of editor.tabs) if (t.kind === 'diff' && t.mode === 'unstaged' && edited.has(fileKey(t.change.rootId, t.change.rootPath))) editor.bumpRepo(t.repoId)
       quickOpenFiles = null // file list may be out of date
     })
-    const offGit = on<GitChangedEvent>(Ev.GitChanged, (ev) => {
-      void git.refresh(ev.repoIds ?? [])
-      for (const id of ev.repoIds ?? []) editor.bumpRepo(id)
+    const offGit = on<GitChangedEvent>(Ev.GitChanged, async (ev) => {
+      // Reload open diffs only for repositories whose status actually
+      // changed, so they don't refetch both file versions on every event.
+      const changed = await git.refresh(ev.repoIds ?? [])
+      for (const id of changed) editor.bumpRepo(id)
     })
     // Big repos aren't watched everywhere (see WatcherService), so also refresh
     // git status whenever you come back to the window.
