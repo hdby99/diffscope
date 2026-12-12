@@ -32,7 +32,7 @@
   {#if symbols.status === 'indexing'}
     <span class="item faint" title="Indexing definitions for go-to-definition">Indexing {symbols.done.toLocaleString()} / {symbols.total.toLocaleString()}</span>
   {:else if symbols.status === 'ready'}
-    <span class="item faint" title="⌘-click or F12 on a name to go to its definition; ⌃- to go back">{symbols.count.toLocaleString()} symbols</span>
+    <span class="item faint" title="⌘-click or F12 on a name to go to its definition; ⌘[ to go back">{symbols.count.toLocaleString()} symbols</span>
   {/if}
   {#if active?.kind === 'file'}
     <span class="item">Ln {editor.cursor.line}, Col {editor.cursor.col}</span>

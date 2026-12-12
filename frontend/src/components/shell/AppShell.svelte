@@ -29,7 +29,6 @@
     else if (mod(e) && !e.shiftKey && !e.altKey && (e.code === 'BracketLeft' || e.key === '[')) void editor.back()
     else if (mod(e) && !e.shiftKey && !e.altKey && (e.code === 'BracketRight' || e.key === ']')) void editor.forward()
     else if (e.ctrlKey && e.key === 'Tab') editor.cycle(e.shiftKey ? -1 : 1)
-    else if (e.ctrlKey && !e.metaKey && e.key === '-') nav.back() // back after go-to-definition
     else return
     e.preventDefault()
     e.stopPropagation()

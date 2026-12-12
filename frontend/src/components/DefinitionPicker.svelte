@@ -2,7 +2,6 @@
 <script lang="ts">
   import Modal from './shell/Modal.svelte'
   import { nav } from '../stores/nav.svelte'
-  import { pickerFrom } from '../lib/definitions'
   import { workspace } from '../stores/workspace.svelte'
 
   let index = $state(0)
@@ -11,7 +10,7 @@
 
   function choose(i: number) {
     const c = items[i]
-    if (c) nav.jump(c, pickerFrom)
+    if (c) nav.jump(c, nav.picker?.from)
   }
 
   function onkeydown(e: KeyboardEvent) {

@@ -70,12 +70,9 @@ export async function goToDefinitionAt(view: EditorView, pos: number, here: Here
 function show(name: string, items: Candidate[], from: Location) {
   if (items.length === 0) return nav.say(`No definition found for “${name}”`)
   if (items.length === 1) return nav.jump(items[0], from)
-  pickerFrom = from
-  nav.picker = { name, items }
+  nav.picker = { name, items, from }
 }
 
-/** Where the picker was opened from, so picking a result can be undone with ⌃-. */
-export let pickerFrom: Location | null = null
 
 /** CodeMirror extension: ⌘/Ctrl-click and F12 go to definition. */
 export function definitionNavigation(here: () => Here): Extension {

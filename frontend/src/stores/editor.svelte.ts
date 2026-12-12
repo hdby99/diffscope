@@ -269,6 +269,36 @@ class EditorStore {
   back = () => this.go(-1)
   forward = () => this.go(1)
 
+  /**
+   * Go to definition: record exactly where we are and where we're going (even
+   * within the same file, e.g. a local variable), then open the target. ⌘[
+   * and ⌘] then step through definition jumps like any other navigation.
+   */
+  jumpTo(
+    to: { rootId: string; path: string; line: number; col: number; len: number },
+    from?: { rootId: string; path: string; line: number; col: number },
+  ) {
+    this.captureCurrent()
+    let list = this.history.slice(0, this.historyIndex + 1)
+    let here = this.locationOf(this._activeId)
+    // A ⌘-click doesn't move the cursor, so use the clicked spot as "where we were".
+    if (from && here?.kind === 'file') here = { ...here, line: from.line, col: from.col + 1 }
+    const last = list.at(-1)
+    const sameSpot = (a: NavEntry | undefined, b: NavEntry) =>
+      !!a && EditorStore.same(a, b) && (a.kind !== 'file' || b.kind !== 'file' || a.line === b.line)
+    if (here && !sameSpot(last, here)) list.push(here)
+    list.push({ kind: 'file', rootId: to.rootId, path: to.path, line: to.line, col: to.col + 1, scrollTop: 0 })
+    if (list.length > MAX_HISTORY) list = list.slice(list.length - MAX_HISTORY)
+    this.history = list
+    this.historyIndex = list.length - 1
+    this.navigating = true
+    try {
+      this.openFile(to.rootId, to.path, { line: to.line, col: to.col, len: to.len })
+    } finally {
+      this.navigating = false
+    }
+  }
+
   /** Reopen a history entry and restore its position. False if it's gone. */
   private async openEntry(e: NavEntry): Promise<boolean> {
     if (e.kind === 'file') {
@@ -282,14 +312,20 @@ class EditorStore {
       } catch {
         return false
       }
+      const id = 'f:' + fileKey(e.rootId, e.path)
+      const alreadyShowing = this._activeId === id
       this.navigating = true
       try {
         this.openFile(e.rootId, e.path)
       } finally {
         this.navigating = false
       }
-      const tab = this.tabs.find((t) => t.id === 'f:' + fileKey(e.rootId, e.path)) as FileTab | undefined
-      if (tab) {
+      const tab = this.tabs.find((t) => t.id === id) as FileTab | undefined
+      if (tab && alreadyShowing) {
+        // Same file is already on screen (a jump within one file): it won't
+        // reload, so scroll to the saved spot directly.
+        tab.reveal = { line: e.line, col: Math.max(0, e.col - 1), len: 0, n: (tab.reveal?.n ?? 0) + 1 }
+      } else if (tab) {
         tab.reveal = undefined // restore the exact spot, not an old search hit
         tab.scrollTop = e.scrollTop
         tab.cursorAt = { line: e.line, col: e.col, n: (tab.cursorAt?.n ?? 0) + 1 }

@@ -51,7 +51,7 @@ Markup uses `{#if}`, `{#each items as item (item.id)}` and `{expression}`. Snipp
 | `tree.svelte.ts` | loaded folders, expanded folders, selection, `rows` (flattened visible tree) | `FileService.ListDir`, `WatcherService.ExpandDir` |
 | `editor.svelte.ts` | tabs (file or diff), active tab, cursor, reload counters, and back/forward history (up to 100 location-only entries) | `FileService.ListDir` (to skip deleted files when going back) and the git store |
 | `symbols.svelte.ts` | workspace symbol index for go-to-definition, built in the background | `FileService.ReadFile` |
-| `nav.svelte.ts` | go-to-definition picker, its ⌃- "return" stack and status-bar notices | the editor store |
+| `nav.svelte.ts` | go-to-definition picker and status-bar notices (jumps are recorded in the editor's ⌘[ / ⌘] history via `editor.jumpTo`) | the editor store |
 | `git.svelte.ts` | status per repository; derived maps of file → status letter and folders with changes | `GitService` |
 | `search.svelte.ts` | query and toggles, streamed matches, grouped `rows` | `SearchService` + `search:*` events |
 

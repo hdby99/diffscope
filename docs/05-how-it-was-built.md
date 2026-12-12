@@ -219,7 +219,7 @@ The editor store records each place you go (the file or diff, plus cursor and sc
 
 ### Go to definition
 
-Built in a parallel session. It looks in the current file's parse tree, then a workspace symbol index built from the same CodeMirror parsers used for highlighting (any name tagged as a definition is indexed, so it works for every highlighted language), then a text search for definition-like lines. Its ⌃- "return" stack predates back/forward and is kept as a quick way back from a jump.
+Built in a parallel session. It looks in the current file's parse tree, then a workspace symbol index built from the same CodeMirror parsers used for highlighting (any name tagged as a definition is indexed, so it works for every highlighted language), then a text search for definition-like lines. Every jump is recorded in the back/forward history (`editor.jumpTo`), including jumps within one file, so ⌘[ and ⌘] step through definition jumps too.
 
 ## What's not built yet
 

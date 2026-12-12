@@ -90,10 +90,11 @@
   }
 
   // Jump to a line when a search result asks for it.
-  let lastReveal = 0
+  // Compared by identity: each request is a new object, while its counter restarts per tab.
+  let lastReveal: unknown = undefined
   $effect(() => {
     const r = tab.reveal
-    if (r && r.n !== lastReveal && loadedKey === tab.id) revealNow()
+    if (r && r !== lastReveal && loadedKey === tab.id) revealNow()
   })
 
   // Back/forward: put the cursor where it was, keeping the restored scroll.
@@ -110,7 +111,7 @@
   function revealNow() {
     const r = tab.reveal
     if (!view || !r) return
-    lastReveal = r.n
+    lastReveal = r
     const doc = view.state.doc
     const line = doc.line(Math.min(Math.max(1, r.line), doc.lines))
     const from = Math.min(line.from + r.col, line.to)

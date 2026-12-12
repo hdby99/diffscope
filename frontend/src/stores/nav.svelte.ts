@@ -1,5 +1,6 @@
-// Navigation state for go-to-definition: where you came from (so ⌃- can take
-// you back), the "several definitions" picker, and short status messages.
+// Go-to-definition UI state: the "several definitions" picker and short
+// status messages. Jumps go through editor.jumpTo, so ⌘[ / ⌘] (the editor's
+// back/forward history) take you back and forth across them.
 import { editor } from './editor.svelte'
 
 export type Location = { rootId: string; path: string; line: number; col: number }
@@ -11,24 +12,14 @@ export type Candidate = Location & {
 }
 
 class NavStore {
-  history = $state<Location[]>([])
-  picker = $state<{ name: string; items: Candidate[] } | null>(null)
+  picker = $state<{ name: string; items: Candidate[]; from?: Location } | null>(null)
   notice = $state('')
   private noticeTimer: ReturnType<typeof setTimeout> | undefined
 
-  /** Jump to a definition, remembering where we were. */
-  jump(to: Candidate, from: Location | null) {
-    if (from) this.history = [...this.history.slice(-49), from]
+  /** Jump to a definition (recorded in back/forward history). */
+  jump(to: Candidate, from?: Location) {
     this.picker = null
-    editor.openFile(to.rootId, to.path, { preview: false, line: to.line, col: to.col, len: to.len })
-  }
-
-  /** Go back to where the last jump started (⌃-). */
-  back() {
-    const last = this.history.at(-1)
-    if (!last) return this.say('Nothing to go back to')
-    this.history = this.history.slice(0, -1)
-    editor.openFile(last.rootId, last.path, { preview: false, line: last.line, col: last.col, len: 0 })
+    editor.jumpTo(to, from)
   }
 
   say(msg: string) {
