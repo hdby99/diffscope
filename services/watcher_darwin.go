@@ -36,14 +36,14 @@ func (s *WatcherService) restart(ws *Workspace) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.stopStream()
-	s.setGitDirs(nil)
+	s.setGitDirs(nil, nil)
 	if ws == nil {
 		return
 	}
 
 	// FSEvents reports real paths (symlinks resolved). Root paths already are
 	// (see WorkspaceService), so resolve the git folders the same way.
-	gitDirs := map[string]string{}
+	gitDirs, commonDirs := map[string]string{}, map[string][]string{}
 	var paths []string
 	for _, r := range s.state.Roots() {
 		paths = append(paths, r.Path)
@@ -54,8 +54,12 @@ func (s *WatcherService) restart(ws *Workspace) {
 		// A linked worktree's git folder lives outside its root (under the
 		// main repository's .git/worktrees/<name>): watch it as well.
 		paths = append(paths, gitDir)
+		// So does the common folder, where a worktree's refs live.
+		commonDir := realPath(repo.CommonDir)
+		commonDirs[commonDir] = append(commonDirs[commonDir], repo.ID)
+		paths = append(paths, commonDir)
 	}
-	s.setGitDirs(gitDirs)
+	s.setGitDirs(gitDirs, commonDirs)
 
 	es := &fsevents.EventStream{
 		Paths:   dedupeNested(paths),

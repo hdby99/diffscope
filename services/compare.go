@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sort"
 	"strings"
+	"sync"
 
 	"diffscope/internal/gitexec"
 	"diffscope/internal/textutil"
@@ -269,6 +270,12 @@ func (g *GitService) Fetch(repoID string) error {
 	if !ok {
 		return errors.New("unknown repository")
 	}
+	// Worktrees of one repository share origin/*, and two fetches writing
+	// them at once fail with "cannot lock ref". Wait for the other fetch,
+	// then still run this one: worktrees can track different remotes.
+	lock, _ := g.fetchLocks.LoadOrStore(repo.CommonDir, &sync.Mutex{})
+	lock.(*sync.Mutex).Lock()
+	defer lock.(*sync.Mutex).Unlock()
 	err := gitexec.Fetch(context.Background(), repo.Top)
 	var gerr *gitexec.Error
 	if errors.As(err, &gerr) {

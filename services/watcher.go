@@ -39,8 +39,9 @@ type WatcherService struct {
 	mu sync.Mutex // guards the backend's fields while starting and stopping
 	backend
 
-	gitMu   sync.RWMutex
-	gitDirs map[string]string // git folder -> repo ID
+	gitMu      sync.RWMutex
+	gitDirs    map[string]string   // git folder -> repo ID
+	commonDirs map[string][]string // common git folder -> IDs of the repos sharing it
 
 	pendingMu sync.Mutex
 	pending   map[string]*RootChange // root ID -> changes waiting to be sent
@@ -82,10 +83,36 @@ type change struct {
 	isDir   bool // the path is known to be a folder (used for ignore rules)
 }
 
-func (s *WatcherService) setGitDirs(m map[string]string) {
+// setGitDirs records which git folders belong to which repositories: each
+// one's own, and the common folders their worktrees share.
+func (s *WatcherService) setGitDirs(own map[string]string, common map[string][]string) {
 	s.gitMu.Lock()
-	s.gitDirs = m
+	s.gitDirs, s.commonDirs = own, common
 	s.gitMu.Unlock()
+}
+
+// sharedInGit are the entries of a common git folder that every worktree of
+// the repository reads: branches, remote branches and tags, their logs, and
+// the settings and exclude rules. Everything else in there (index, HEAD,
+// FETCH_HEAD...) belongs to the main checkout alone.
+var sharedInGit = []string{"refs", "packed-refs", "logs/refs", "reftable", "config", "info", "shallow"}
+
+// sharersOf returns the repositories affected by a change to a shared entry
+// of their common git folder, or nil if path isn't one.
+func (s *WatcherService) sharersOf(path string) []string {
+	s.gitMu.RLock()
+	defer s.gitMu.RUnlock()
+	for commonDir, ids := range s.commonDirs {
+		if !pathguard.Within(commonDir, path) {
+			continue
+		}
+		for _, name := range sharedInGit {
+			if pathguard.Within(filepath.Join(commonDir, filepath.FromSlash(name)), path) {
+				return ids
+			}
+		}
+	}
+	return nil
 }
 
 // gitRepoFor returns the repository (and its git folder) whose git folder
@@ -103,9 +130,32 @@ func (s *WatcherService) gitRepoFor(path string) (repoID, gitDir string, ok bool
 	return bestID, best, best != ""
 }
 
+// commonSharers returns the repositories sharing a common git folder that
+// contains path, unless a deeper git folder (a linked worktree's own, given as
+// gitDir) contains it too.
+func (s *WatcherService) commonSharers(path, gitDir string) []string {
+	s.gitMu.RLock()
+	defer s.gitMu.RUnlock()
+	var out []string
+	for commonDir, ids := range s.commonDirs {
+		if pathguard.Within(commonDir, path) && len(gitDir) <= len(commonDir) {
+			out = append(out, ids...)
+		}
+	}
+	return out
+}
+
 // changed turns one reported change into pending root changes and repo IDs.
 func (s *WatcherService) changed(c change) {
 	if c.attrOnly {
+		return
+	}
+
+	// A ref or setting shared by several worktrees: refresh all of them.
+	if ids := s.sharersOf(c.path); ids != nil {
+		for _, id := range ids {
+			s.queue("", "", false, id)
+		}
 		return
 	}
 
@@ -149,8 +199,17 @@ func (s *WatcherService) changed(c change) {
 // every folder of each root that path touches and refresh their repositories'
 // status, since we can't know what changed.
 func (s *WatcherService) rescan(path string) {
-	if repoID, _, ok := s.gitRepoFor(path); ok {
-		s.queue("", "", false, repoID)
+	// Inside a git folder: refresh its repository, and if the folder is a
+	// common one (not a single worktree's), every repository sharing it.
+	repoID, gitDir, ok := s.gitRepoFor(path)
+	ids := s.commonSharers(path, gitDir)
+	if ok || len(ids) > 0 {
+		if ok {
+			ids = append(ids, repoID)
+		}
+		for _, id := range ids {
+			s.queue("", "", false, id)
+		}
 		return
 	}
 	for _, root := range s.state.Roots() {

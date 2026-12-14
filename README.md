@@ -31,7 +31,7 @@ Built with **Go** (backend) + **Svelte** (frontend) using **[Wails v3](https://v
 | **Search** | Searches every folder in the workspace, with regex / match case / whole word toggles, include and exclude globs, and a per-folder filter. Uses [ripgrep](https://github.com/BurntSushi/ripgrep) when installed, with a built-in fallback. |
 | **Changes** | Uncommitted changes per repository, split into **Staged** and **Changes** (unstaged). Click a file for a side-by-side diff. |
 | **Branch diff** | Switch the Changes panel to **Branch** to see everything your branch changed since it split off from another branch (`origin/main` by default), like a pull request. Pick any branch or tag to compare with, and choose whether uncommitted work counts. |
-| **Fetch** | The ↓ button in the Changes panel runs `git fetch`, so `origin/main` and the ↑ ↓ ahead/behind counts are current. Your files and local branches aren't touched. |
+| **Fetch** | The ↓ button on a repository's row in the Changes panel (shown when you point at the row) runs `git fetch`, so `origin/main` and the ↑ ↓ ahead/behind counts are current. Your files and local branches aren't touched. |
 | **Quick Open** | <kbd>⌘P</kbd> to jump to any file by typing part of its name. |
 | **Go to definition** | <kbd>⌘</kbd>-click a name, or press <kbd>F12</kbd>, to jump to where it's defined, in any highlighted language. Several matches open a picker. |
 | **Back / forward** | <kbd>⌘[</kbd> and <kbd>⌘]</kbd> (or the ‹ › buttons) step through the files and diffs you've viewed, restoring the cursor and scroll position. |

@@ -47,9 +47,13 @@ type Workspace struct {
 type Repo struct {
 	ID     string
 	Name   string
-	Top    string   // the repository's top folder
-	GitDir string   // its .git folder
-	Scope  []string // sub-folders to limit status to; empty = whole repo
+	Top    string // the repository's top folder
+	GitDir string // its .git folder
+	// CommonDir is the git folder that holds the refs and objects. It is
+	// GitDir, except in a linked worktree, where it is the main repository's
+	// .git folder, shared with every other worktree of that repository.
+	CommonDir string
+	Scope     []string // sub-folders to limit status to; empty = whole repo
 	// RootIDs are the workspace roots this repo's files appear under: the
 	// root(s) inside the repo, or the root folder that contains the repo.
 	RootIDs []string
@@ -154,12 +158,12 @@ func (s *State) set(ctx context.Context, ws *Workspace) {
 			if r.Missing {
 				continue
 			}
-			top, gitDir := discoverRepo(ctx, r.Path)
+			top, gitDir, commonDir := discoverRepo(ctx, r.Path)
 			if top != "" {
 				id := hashID("g_", top)
 				repo, ok := repos[id]
 				if !ok {
-					repo = &Repo{ID: id, Name: filepath.Base(top), Top: top, GitDir: gitDir}
+					repo = &Repo{ID: id, Name: filepath.Base(top), Top: top, GitDir: gitDir, CommonDir: commonDir}
 					repos[id] = repo
 				}
 				r.RepoID = id
@@ -172,7 +176,7 @@ func (s *State) set(ctx context.Context, ws *Workspace) {
 					id := hashID("g_", nested.top)
 					repo, ok := repos[id]
 					if !ok {
-						repo = &Repo{ID: id, Name: filepath.Base(nested.top), Top: nested.top, GitDir: nested.gitDir, wholeRepo: true}
+						repo = &Repo{ID: id, Name: filepath.Base(nested.top), Top: nested.top, GitDir: nested.gitDir, CommonDir: nested.commonDir, wholeRepo: true}
 						repos[id] = repo
 					}
 					repo.addRoot(r.ID)
@@ -208,7 +212,7 @@ var nestedSkip = map[string]bool{
 	"Library": true, "Pods": true, "DerivedData": true, "venv": true, ".venv": true, "__pycache__": true,
 }
 
-type nestedRepo struct{ top, gitDir string }
+type nestedRepo struct{ top, gitDir, commonDir string }
 
 // findNestedRepos looks for git repositories inside dir, a few levels deep.
 // A folder containing ".git" (a folder, or a file for worktrees/submodules)
@@ -228,8 +232,8 @@ func findNestedRepos(ctx context.Context, dir string) []nestedRepo {
 		}
 		for _, e := range entries {
 			if e.Name() == ".git" {
-				if top, gitDir := discoverRepo(ctx, path); top != "" && pathguard.Within(dir, top) {
-					out = append(out, nestedRepo{top, gitDir})
+				if top, gitDir, commonDir := discoverRepo(ctx, path); top != "" && pathguard.Within(dir, top) {
+					out = append(out, nestedRepo{top, gitDir, commonDir})
 				}
 				return
 			}
@@ -262,20 +266,28 @@ func (r *Repo) addScope(top, root string) {
 }
 
 // discoverRepo asks git whether path is inside a repository.
-func discoverRepo(ctx context.Context, path string) (top, gitDir string) {
-	out, err := gitexec.Run(ctx, path, "rev-parse", "--show-toplevel", "--absolute-git-dir")
+func discoverRepo(ctx context.Context, path string) (top, gitDir, commonDir string) {
+	out, err := gitexec.Run(ctx, path, "rev-parse", "--show-toplevel", "--absolute-git-dir", "--git-common-dir")
 	if err != nil {
-		return "", ""
+		return "", "", ""
 	}
 	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-	if len(lines) < 2 {
-		return "", ""
+	if len(lines) < 3 {
+		return "", "", ""
 	}
 	top, gitDir = filepath.Clean(lines[0]), filepath.Clean(lines[1])
-	if real, err := filepath.EvalSymlinks(top); err == nil {
-		top = real
+	// git may print the common folder relative to the folder it ran in.
+	commonDir = filepath.FromSlash(lines[2])
+	if !filepath.IsAbs(commonDir) {
+		commonDir = filepath.Join(path, commonDir)
 	}
-	return top, gitDir
+	commonDir = filepath.Clean(commonDir)
+	for _, p := range []*string{&top, &commonDir} {
+		if real, err := filepath.EvalSymlinks(*p); err == nil {
+			*p = real
+		}
+	}
+	return top, gitDir, commonDir
 }
 
 // hashID makes a short stable ID from a path, so the same folder always gets

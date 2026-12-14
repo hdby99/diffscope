@@ -45,17 +45,36 @@ func (s *WatcherService) restart(ws *Workspace) {
 	}
 	s.w, s.watched, s.budget = w, map[string]bool{}, dirBudget()
 
-	gitDirs := map[string]string{}
+	gitDirs, commonDirs := map[string]string{}, map[string][]string{}
 	for _, repo := range s.state.Repos() {
 		if w.Add(repo.GitDir) == nil {
 			gitDirs[repo.GitDir] = repo.ID
 		}
+		commonDirs[repo.CommonDir] = append(commonDirs[repo.CommonDir], repo.ID)
 	}
-	s.setGitDirs(gitDirs)
+	s.setGitDirs(gitDirs, commonDirs)
+	for commonDir := range commonDirs {
+		// fsnotify isn't recursive: watch the folder itself (packed-refs,
+		// config) and every folder of refs.
+		_ = w.Add(commonDir)
+		addRefTree(w, filepath.Join(commonDir, "refs"))
+		addRefTree(w, filepath.Join(commonDir, "logs", "refs"))
+	}
 	for _, root := range s.state.Roots() {
 		s.addTree(root, root.Path)
 	}
 	go s.loop(w)
+}
+
+// addRefTree watches dir and every folder below it. It is only used inside
+// git folders, where there are few, so it doesn't count against the budget.
+func addRefTree(w *fsnotify.Watcher, dir string) {
+	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && d.IsDir() {
+			_ = w.Add(p)
+		}
+		return nil
+	})
 }
 
 // ExpandDir is called by the frontend when you open a folder in the tree, so
@@ -137,6 +156,14 @@ func (s *WatcherService) loop(w *fsnotify.Watcher) {
 // handle translates an fsnotify event for the shared core. A Chmod-only
 // event is an attribute change (see change.attrOnly).
 func (s *WatcherService) handle(ev fsnotify.Event) {
+	// A new folder of refs (the first "feature/..." branch, a new remote).
+	if ev.Has(fsnotify.Create) && s.sharersOf(ev.Name) != nil && isDir(ev.Name) {
+		s.mu.Lock()
+		if s.w != nil {
+			addRefTree(s.w, ev.Name)
+		}
+		s.mu.Unlock()
+	}
 	s.changed(fsnotifyChange(ev))
 }
 

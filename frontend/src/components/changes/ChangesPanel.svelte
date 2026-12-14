@@ -4,8 +4,9 @@
      (unstaged).
    - Branch: every file changed since this branch split off from another
      branch (origin/main by default), like a pull request.
-  Click a file to open its side-by-side diff. Fetch updates origin/* so a
-  comparison with origin/main is current. Folders outside git don't appear.
+  Click a file to open its side-by-side diff. Each repository's header row
+  has a Fetch button, which updates origin/* so a comparison with origin/main
+  is current. Folders outside git don't appear.
 -->
 <script lang="ts">
   import VirtualList from '../VirtualList.svelte'
@@ -31,11 +32,10 @@
 
   const rows = $derived.by(() => {
     const out: Row[] = []
-    const many = git.repos.length > 1
     for (const repo of git.repos) {
-      // With several repositories, each one can be folded away to its header.
-      const folded = many && !!collapsed['repo:' + repo.top]
-      if (many) out.push({ kind: 'repo', key: 'r:' + repo.repoId, repo, collapsed: folded, count: changeCount(repo) })
+      // Each repository can be folded away to its header.
+      const folded = !!collapsed['repo:' + repo.top]
+      out.push({ kind: 'repo', key: 'r:' + repo.repoId, repo, collapsed: folded, count: changeCount(repo) })
       if (folded) continue
       const fetchError = git.fetchErrors[repo.repoId]
       if (fetchError) out.push({ kind: 'note', key: 'fe:' + repo.repoId, text: 'Fetch failed: ' + fetchError, error: true })
@@ -98,14 +98,12 @@
 
   const nonGitRoots = $derived((workspace.current?.roots ?? []).filter((r) => !r.missing && !r.repoId && !git.repos.some((repo) => repo.rootIds?.includes(r.id))))
   const activeId = $derived(editor.active?.id)
-  const anyFetching = $derived(Object.keys(git.fetching).length > 0)
   const busy = $derived(git.loading || Object.keys(compare.loading).length > 0)
 
-  async function fetchRepos(repos: RepoStatus[]) {
-    const errors = await Promise.all(repos.map((r) => git.fetch(r.repoId)))
-    const failed = errors.filter(Boolean).length
-    nav.say(failed ? `Fetch failed${repos.length > 1 ? ` for ${failed} of ${repos.length} repositories` : ''}` : 'Fetched')
-    void compare.refresh(repos.map((r) => r.repoId))
+  async function fetchRepo(repo: RepoStatus) {
+    const error = await git.fetch(repo.repoId)
+    nav.say(error ? 'Fetch failed' : 'Fetched')
+    void compare.refresh([repo.repoId])
   }
 
   function refresh() {
@@ -117,10 +115,7 @@
   <header class="panel-head">
     <span class="section-title">Changes</span>
     <div class="actions">
-      {#if git.repos.length > 0}
-        <button class="icon-btn" class:spin={anyFetching} disabled={anyFetching} title="Fetch: download new commits from the remote. Updates origin/* only; your files and branches aren't touched." onclick={() => fetchRepos(git.repos)}><Icon name="fetch" size={15} /></button>
-      {/if}
-      <button class="icon-btn" class:spin={busy && !anyFetching} title="Refresh" onclick={refresh}><Icon name="refresh" size={15} /></button>
+      <button class="icon-btn" class:spin={busy} title="Refresh" onclick={refresh}><Icon name="refresh" size={15} /></button>
     </div>
   </header>
 
@@ -155,7 +150,7 @@
                 <span class="ellipsis">{r.repo.name}</span>
                 <span class="branch faint ellipsis">{r.repo.branch}{#if r.repo.ahead} ↑{r.repo.ahead}{/if}{#if r.repo.behind} ↓{r.repo.behind}{/if}</span>
               </button>
-              <button class="icon-btn row-fetch" class:spin={git.fetching[r.repo.repoId]} disabled={git.fetching[r.repo.repoId]} title="Fetch {r.repo.name}" onclick={() => fetchRepos([r.repo])}><Icon name="fetch" size={13} /></button>
+              <button class="icon-btn row-fetch" class:spin={git.fetching[r.repo.repoId]} disabled={git.fetching[r.repo.repoId]} title="Fetch {r.repo.name}" onclick={() => fetchRepo(r.repo)}><Icon name="fetch" size={13} /></button>
               {#if r.collapsed && r.count !== null}<span class="count">{r.count}</span>{/if}
             </div>
           {:else if r.kind === 'group'}

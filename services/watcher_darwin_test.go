@@ -167,3 +167,34 @@ func TestFSEventsWatchesWorktreeGitDir(t *testing.T) {
 		t.Fatalf("git folder writes should not show up as file changes, got %+v", rec.fsChanges())
 	}
 }
+
+// With only linked worktrees open, a ref update in the shared git folder (a
+// fetch from a terminal) must be noticed and refresh each of them.
+func TestFSEventsSharedRefsRefreshAllWorktrees(t *testing.T) {
+	main, one, two := newWorktrees(t)
+	ws, state := newServices(t, &recorder{})
+	w, err := ws.Create([]string{one, two})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := &recorder{}
+	watcher := NewWatcherService(state, rec.emit)
+	watcher.restart(w)
+	defer watcher.restart(nil)
+	time.Sleep(500 * time.Millisecond)
+	settle()
+	rec.mu.Lock()
+	rec.events = nil
+	rec.mu.Unlock()
+
+	// Only .git/refs/remotes and .git/logs change: neither worktree's own folder.
+	git(t, main, "update-ref", "refs/remotes/origin/topic", "HEAD")
+	waitForCount(t, rec, EvGitChanged, 1)
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	for _, e := range rec.events {
+		if ev, ok := e.data.(GitChangedEvent); ok && len(ev.RepoIDs) != 2 {
+			t.Fatalf("want both worktrees refreshed, got %v", ev.RepoIDs)
+		}
+	}
+}

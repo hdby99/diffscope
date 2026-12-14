@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"diffscope/internal/gitexec"
 	"diffscope/internal/pathguard"
@@ -19,7 +20,8 @@ const MaxChangesPerGroup = 5000
 
 // GitService reports uncommitted and staged changes and builds diffs.
 type GitService struct {
-	state *State
+	state      *State
+	fetchLocks sync.Map // common git folder -> *sync.Mutex (see Fetch)
 }
 
 func NewGitService(state *State) *GitService { return &GitService{state: state} }

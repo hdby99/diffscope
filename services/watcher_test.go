@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 )
@@ -51,7 +52,7 @@ func newWatchedRepo(t *testing.T) (*WatcherService, *recorder, string, string) {
 	}
 	rec := &recorder{}
 	watcher := NewWatcherService(state, rec.emit)
-	watcher.setGitDirs(map[string]string{repo.GitDir: repo.ID})
+	watcher.setGitDirs(map[string]string{repo.GitDir: repo.ID}, map[string][]string{repo.CommonDir: {repo.ID}})
 	return watcher, rec, repo.GitDir, dir
 }
 
@@ -152,7 +153,7 @@ func TestWatcherRescanReloadsWholeRoot(t *testing.T) {
 func TestWatcherPicksDeepestGitFolder(t *testing.T) {
 	watcher, rec, gitDir, _ := newWatchedRepo(t)
 	wtGitDir := filepath.Join(gitDir, "worktrees", "wt")
-	watcher.setGitDirs(map[string]string{gitDir: "g_main", wtGitDir: "g_wt"})
+	watcher.setGitDirs(map[string]string{gitDir: "g_main", wtGitDir: "g_wt"}, map[string][]string{gitDir: {"g_main", "g_wt"}})
 	for i := 0; i < 20; i++ { // map order is random: try it many times
 		watcher.changed(change{path: filepath.Join(wtGitDir, "index")})
 	}
@@ -176,5 +177,122 @@ func TestWatcherIgnoresNewGitObjects(t *testing.T) {
 	settle()
 	if n := rec.count(EvGitChanged) + rec.count(EvFsChanged); n != 0 {
 		t.Fatalf("new git objects alone should emit nothing, got %d events", n)
+	}
+}
+
+// newWorktrees makes a repository with two linked worktrees, all on branches
+// that exist, and returns the main checkout and the worktree folders.
+func newWorktrees(t *testing.T) (main, one, two string) {
+	t.Helper()
+	main = newRepo(t)
+	parent, _ := filepath.EvalSymlinks(t.TempDir())
+	one, two = filepath.Join(parent, "one"), filepath.Join(parent, "two")
+	git(t, main, "worktree", "add", "-q", one, "-b", "one")
+	git(t, main, "worktree", "add", "-q", two, "-b", "two")
+	return main, one, two
+}
+
+// openWorktrees opens folders as a workspace and returns a watcher that knows
+// their git folders, plus each folder's repository.
+func openWorktrees(t *testing.T, folders ...string) (*WatcherService, *recorder, []*Repo) {
+	t.Helper()
+	ws, state := newServices(t, &recorder{})
+	w, err := ws.Create(folders)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var repos []*Repo
+	gitDirs, commonDirs := map[string]string{}, map[string][]string{}
+	for _, root := range w.Roots {
+		repo, ok := state.Repo(root.RepoID)
+		if !ok {
+			t.Fatal("repository not detected")
+		}
+		repos = append(repos, repo)
+		gitDirs[repo.GitDir] = repo.ID
+		commonDirs[repo.CommonDir] = append(commonDirs[repo.CommonDir], repo.ID)
+	}
+	rec := &recorder{}
+	watcher := NewWatcherService(state, rec.emit)
+	watcher.setGitDirs(gitDirs, commonDirs)
+	return watcher, rec, repos
+}
+
+// refreshed feeds one change to the watcher and returns the repository IDs
+// its GitChanged event named (nil if there was none).
+func refreshed(watcher *WatcherService, rec *recorder, path string) []string {
+	rec.mu.Lock()
+	rec.events = nil
+	rec.mu.Unlock()
+	watcher.changed(change{path: path})
+	settle()
+	rec.mu.Lock()
+	defer rec.mu.Unlock()
+	for _, e := range rec.events {
+		if ev, ok := e.data.(GitChangedEvent); ok {
+			return ev.RepoIDs
+		}
+	}
+	return nil
+}
+
+func sortedIDs(repos ...*Repo) []string {
+	var ids []string
+	for _, r := range repos {
+		ids = append(ids, r.ID)
+	}
+	sort.Strings(ids)
+	return ids
+}
+
+func TestWatcherRefreshesAllWorktreesForSharedRefs(t *testing.T) {
+	main, one, two := newWorktrees(t)
+	watcher, rec, repos := openWorktrees(t, main, one, two)
+	common := filepath.Join(main, ".git")
+	for _, r := range repos {
+		if r.CommonDir != common {
+			t.Fatalf("%s: common git folder %q, want %q", r.Name, r.CommonDir, common)
+		}
+	}
+	all := sortedIDs(repos...)
+	cases := []struct {
+		path string
+		want []string
+	}{
+		{filepath.Join("refs", "remotes", "origin", "topic"), all},
+		{"packed-refs", all},
+		{filepath.Join("logs", "refs", "remotes", "origin", "topic"), all},
+		{"index", sortedIDs(repos[0])},
+		{"HEAD", sortedIDs(repos[0])},
+		{filepath.Join("worktrees", "one", "index"), sortedIDs(repos[1])},
+		{filepath.Join("worktrees", "two", "FETCH_HEAD"), sortedIDs(repos[2])},
+		{filepath.Join("worktrees", "one", "refs", "bisect", "bad"), sortedIDs(repos[1])},
+		{filepath.Join("objects", "ab", "cdef0123"), nil},
+	}
+	for _, c := range cases {
+		got := refreshed(watcher, rec, filepath.Join(common, c.path))
+		if strings.Join(got, ",") != strings.Join(c.want, ",") {
+			t.Errorf(".git/%s: refreshed %v, want %v", c.path, got, c.want)
+		}
+	}
+	if n := rec.count(EvFsChanged); n != 0 {
+		t.Errorf("git folder changes are not file changes, got %d", n)
+	}
+}
+
+// With only linked worktrees open, the common git folder belongs to none of
+// them, but its refs still affect all of them.
+func TestWatcherSharedRefsWithoutMainCheckout(t *testing.T) {
+	main, one, two := newWorktrees(t)
+	watcher, rec, repos := openWorktrees(t, one, two)
+	common := filepath.Join(main, ".git")
+	got := refreshed(watcher, rec, filepath.Join(common, "refs", "remotes", "origin", "topic"))
+	if want := sortedIDs(repos...); strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("remote ref: refreshed %v, want %v", got, want)
+	}
+	for _, p := range []string{"index", filepath.Join("objects", "ab", "cd")} {
+		if got := refreshed(watcher, rec, filepath.Join(common, p)); got != nil {
+			t.Errorf(".git/%s belongs to no open repository, refreshed %v", p, got)
+		}
 	}
 }

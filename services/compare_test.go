@@ -5,7 +5,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"diffscope/internal/gitexec"
@@ -195,5 +197,66 @@ func TestFetchUpdatesOnlyRemoteBranches(t *testing.T) {
 	git(t, clone, "remote", "set-url", "origin", filepath.Join(parent, "missing"))
 	if err := g.Fetch(repoID); err == nil || strings.HasPrefix(err.Error(), "git fetch") {
 		t.Fatalf("want git's error message, got %v", err)
+	}
+}
+
+// Worktrees of one repository share origin/*: fetching several at once used to
+// fail with "cannot lock ref".
+func TestConcurrentFetchOnWorktrees(t *testing.T) {
+	remote, _ := filepath.EvalSymlinks(t.TempDir())
+	git(t, remote, "init", "-q", "--bare", "-b", "main")
+	upstream := filepath.Join(t.TempDir(), "upstream")
+	git(t, remote, "clone", "-q", remote, upstream)
+	branches := []string{"main"}
+	for i := 1; i < 12; i++ {
+		branches = append(branches, "feature-"+strconv.Itoa(i))
+	}
+	push := func(round int) {
+		git(t, upstream, "commit", "-q", "--allow-empty", "-m", "round "+strconv.Itoa(round))
+		args := []string{"push", "-q", "origin"}
+		for _, b := range branches {
+			args = append(args, "HEAD:refs/heads/"+b)
+		}
+		git(t, upstream, args...)
+	}
+	push(0)
+
+	parent, _ := filepath.EvalSymlinks(t.TempDir())
+	clone := filepath.Join(parent, "clone")
+	git(t, parent, "clone", "-q", remote, clone)
+	folders := []string{clone}
+	for _, name := range []string{"one", "two", "three", "four", "five"} {
+		wt := filepath.Join(parent, name)
+		git(t, clone, "worktree", "add", "-q", wt, "-b", name, "origin/main")
+		folders = append(folders, wt)
+	}
+
+	ws, state := newServices(t, &recorder{})
+	if _, err := ws.Create(folders); err != nil {
+		t.Fatal(err)
+	}
+	g := NewGitService(state)
+	repos := state.Repos()
+	if len(repos) != len(folders) {
+		t.Fatalf("want %d repositories, got %d", len(folders), len(repos))
+	}
+	for round := 1; round <= 5; round++ {
+		push(round)
+		var wg sync.WaitGroup
+		for _, repo := range repos {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if err := g.Fetch(repo.ID); err != nil {
+					t.Errorf("round %d, %s: %v", round, repo.Name, err)
+				}
+			}()
+		}
+		wg.Wait()
+		for _, st := range g.Status() {
+			if st.Name != "clone" && st.Behind != round {
+				t.Fatalf("round %d: %s is %d behind", round, st.Name, st.Behind)
+			}
+		}
 	}
 }
