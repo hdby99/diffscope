@@ -21,12 +21,15 @@
   import { search } from './stores/search.svelte'
   import { layout, type SidebarTab } from './stores/layout.svelte'
   import { compare } from './stores/compare.svelte'
+  import { update } from './stores/update.svelte'
+  import UpdateDialog from './components/UpdateDialog.svelte'
 
   let quickOpenFiles = $state<unknown[] | null>(null)
 
   onMount(() => {
     void workspace.init()
     search.init()
+    void update.start()
 
     const offFs = on<FsChangedEvent>(Ev.FsChanged, (ev) => {
       tree.onFsChanged(ev)
@@ -130,3 +133,4 @@
   <Welcome />
   {#if layout.switcher}<WorkspaceSwitcher />{/if}
 {/if}
+{#if layout.updateDialog}<UpdateDialog />{/if}

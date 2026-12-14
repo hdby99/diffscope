@@ -125,7 +125,26 @@ CI (`.github/workflows/ci.yml`) type-checks the frontend and runs the Go tests o
 3. Commit and push to `main`.
 4. On GitHub: **Actions → CI → Run workflow**, tick **release** (and **draft** if you want to check it before it's public).
 
-The release job builds the universal app (Apple Silicon and Intel), zips it as `Diffscope-<version>-macOS-universal.zip`, checks the zip unpacks to a correctly signed app, and creates the release `v<version>` with install steps and the SHA-256 checksum. It refuses to run from another branch or to overwrite an existing release. The app is signed ad hoc, not notarized, as before.
+To release from your Mac instead:
+
+```bash
+build/package-release.sh out
+gh release create v0.5.0 out/Diffscope-0.5.0-macOS-universal.zip out/latest.json --title "Diffscope 0.5.0" --notes-file out/NOTES.md
+```
+
+### The update signing key
+
+Installed copies only accept updates signed with one key. The private half is in `~/.config/diffscope/update-signing.key` on the machine that created it; the public half is `updatePublicKey` in `main.go`. **Back the file up.** If it is lost, everyone has to reinstall by hand once.
+
+CI needs it as a repository secret:
+
+```bash
+gh secret set DIFFSCOPE_UPDATE_KEY < ~/.config/diffscope/update-signing.key
+```
+
+Every release must include `latest.json`: the app reads it from the latest release to learn there's a new version.
+
+The release job runs `build/package-release.sh`: it builds the universal app (Apple Silicon and Intel), zips it as `Diffscope-<version>-macOS-universal.zip`, checks the zip unpacks to a correctly signed app, signs `latest.json` for the in-app updater, and creates the release `v<version>` with install steps and the SHA-256 checksum. It refuses to run from another branch or to overwrite an existing release. The app is signed ad hoc, not notarized, as before.
 
 ## Rules this codebase follows
 

@@ -13,6 +13,7 @@ export {
   GitService,
   SearchService,
   WatcherService,
+  UpdateService,
 } from '../../bindings/diffscope/services'
 
 export type {

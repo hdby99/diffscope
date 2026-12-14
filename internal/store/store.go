@@ -33,7 +33,8 @@ const CurrentVersion = 1
 type File struct {
 	Version         int         `json:"version"`
 	LastWorkspaceID string      `json:"lastWorkspaceId"`
-	Theme           string      `json:"theme,omitempty"` // colour theme, for all workspaces; "" = default
+	Theme           string      `json:"theme,omitempty"`          // colour theme, for all workspaces; "" = default
+	NoUpdateChecks  bool        `json:"noUpdateChecks,omitempty"` // don't look for new versions automatically
 	Workspaces      []Workspace `json:"workspaces"`
 }
 

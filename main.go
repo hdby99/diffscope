@@ -9,12 +9,17 @@ package main
 
 import (
 	"embed"
+	"encoding/base64"
 	"log"
+	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/updater"
+	"github.com/wailsapp/wails/v3/pkg/updater/providers/endpoint"
 
 	"diffscope/internal/store"
 	"diffscope/services"
@@ -29,7 +34,46 @@ const AppName = "Diffscope"
 //go:embed all:frontend/dist
 var assets embed.FS
 
+// build/config.yml is where the version is set (build/set-version.sh).
+//
+//go:embed build/config.yml
+var buildConfig string
+
+var version = func() string {
+	m := regexp.MustCompile(`(?m)^  version: "([^"]+)"`).FindStringSubmatch(buildConfig)
+	if m == nil {
+		return "0.0.0"
+	}
+	return m[1]
+}()
+
+// updateURL is the signed description of the latest release. It is a variable
+// so a test build can point somewhere else with -ldflags "-X main.updateURL=...".
+var updateURL = "https://github.com/hdby99/diffscope/releases/latest/download/latest.json"
+
+// updatePublicKey verifies that an update was signed with our release key
+// (see build/signrelease). The private half is never in this repository.
+var updatePublicKey = "BincFu/tGUzxoXORkYRGeN4HVxsqSRdPgnyx1gzmeyA="
+
+// newUpdateConfig describes where updates come from. The long timeout is for
+// the download itself on a slow connection.
+func newUpdateConfig() (updater.Config, error) {
+	key, err := base64.StdEncoding.DecodeString(updatePublicKey)
+	if err != nil {
+		return updater.Config{}, err
+	}
+	p, err := endpoint.New(endpoint.Config{URL: updateURL, HTTPClient: &http.Client{Timeout: 10 * time.Minute}})
+	if err != nil {
+		return updater.Config{}, err
+	}
+	return updater.Config{CurrentVersion: version, PublicKey: key, Providers: []updater.Provider{p}}, nil
+}
+
 func main() {
+	// When an update is being installed, the new app is first run as a small
+	// helper that swaps the files. It must do that and nothing else.
+	updater.HandleHelperMode()
+
 	storePath, err := store.DefaultPath(AppName)
 	if err != nil {
 		log.Fatal(err)
@@ -54,6 +98,7 @@ func main() {
 	files := services.NewFileService(state)
 	git := services.NewGitService(state)
 	search := services.NewSearchService(state, emit)
+	updates := services.NewUpdateService(st, version)
 
 	app := application.New(application.Options{
 		Name:        AppName,
@@ -67,6 +112,7 @@ func main() {
 			application.NewService(git),
 			application.NewService(search),
 			application.NewService(watcher),
+			application.NewService(updates),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
@@ -75,6 +121,15 @@ func main() {
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
 	})
+
+	// If this fails the app still works; it just can't check for updates.
+	if cfg, err := newUpdateConfig(); err != nil {
+		log.Printf("updates are unavailable: %v", err)
+	} else if err := app.Updater.Init(cfg); err != nil {
+		log.Printf("updates are unavailable: %v", err)
+	} else {
+		services.AttachUpdater(updates, app.Updater)
+	}
 
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     AppName,

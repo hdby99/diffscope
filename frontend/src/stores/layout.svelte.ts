@@ -9,6 +9,7 @@ class LayoutStore {
   /** Repository whose "Compare with" branch picker is open, or null. */
   basePicker = $state<string | null>(null)
   themePicker = $state(false)
+  updateDialog = $state(false)
   /** Bumped to ask the search box to take keyboard focus. */
   focusSearch = $state(0)
 

@@ -4,6 +4,8 @@
   workspaces on the right.
 -->
 <script lang="ts">
+  import { update } from '../../stores/update.svelte'
+  import { layout } from '../../stores/layout.svelte'
   import WorkspaceList from './WorkspaceList.svelte'
   import Icon from '../Icon.svelte'
   import { workspace } from '../../stores/workspace.svelte'
@@ -40,6 +42,9 @@
     </button>
     {#if workspace.error}<p class="error">{workspace.error}</p>{/if}
     <p class="note faint">Read-only: Diffscope never changes your files, branches or staged changes. Fetch only updates origin/*.</p>
+    {#if update.available}
+      <button class="btn primary newver" onclick={() => (layout.updateDialog = true)}>Update to {update.available}</button>
+    {/if}
   </section>
   <section class="recent">
     <h2 class="section-title">Recent Workspaces</h2>
@@ -63,6 +68,7 @@
   .features b { display: block; font-weight: 600; }
   .f-sub { display: block; font-size: 12px; color: var(--text-muted); line-height: 1.4; margin-top: 1px; }
   .note { margin: 14px 0 0; font-size: 11px; max-width: 300px; text-align: center; line-height: 1.5; }
+  .newver { margin-top: 10px; }
   .action {
     display: flex; align-items: center; gap: 12px; width: 300px; padding: 10px 12px; border-radius: 9px; text-align: left;
     background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);

@@ -36,6 +36,7 @@ Built with **Go** (backend) + **Svelte** (frontend) using **[Wails v3](https://v
 | **Go to definition** | <kbd>⌘</kbd>-click a name, or press <kbd>F12</kbd>, to jump to where it's defined, in any highlighted language. Several matches open a picker. |
 | **Back / forward** | <kbd>⌘[</kbd> and <kbd>⌘]</kbd> (or the ‹ › buttons) step through the files and diffs you've viewed, restoring the cursor and scroll position. |
 | **Themes** | Six dark themes: Native Mac (default), Graphite, GitHub Dark, Catppuccin Mocha, Tokyo Night and Rosé Pine. Click the theme name in the status bar. |
+| **Updates** | Checks GitHub for a new version on launch and once a day, and installs it when you ask. Only releases signed with Diffscope's key are accepted. That check is the only time the app goes online on its own, and you can turn it off (click the version number at the bottom). |
 | **Live refresh** | Edit files elsewhere or run `git add` in a terminal and the tree, open files and Changes panel update by themselves. |
 
 ## Quick start

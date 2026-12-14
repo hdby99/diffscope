@@ -4,12 +4,14 @@
 import * as FileService from "./fileservice.js";
 import * as GitService from "./gitservice.js";
 import * as SearchService from "./searchservice.js";
+import * as UpdateService from "./updateservice.js";
 import * as WatcherService from "./watcherservice.js";
 import * as WorkspaceService from "./workspaceservice.js";
 export {
     FileService,
     GitService,
     SearchService,
+    UpdateService,
     WatcherService,
     WorkspaceService
 };
@@ -34,6 +36,7 @@ export type {
     SearchBatch,
     SearchDone,
     SearchError,
+    UpdateStatus,
     Workspace,
     WorkspaceChangedEvent,
     WorkspaceSummary

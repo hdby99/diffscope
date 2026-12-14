@@ -8,6 +8,7 @@
   import { symbols } from '../../stores/symbols.svelte'
   import { nav } from '../../stores/nav.svelte'
   import { theme } from '../../stores/theme.svelte'
+  import { update } from '../../stores/update.svelte'
   import { Clipboard } from '@wailsio/runtime'
 
   const active = $derived(editor.active)
@@ -63,6 +64,11 @@
   {#if active}<span class="item">{editor.language}</span>{/if}
   <button class="item" title="Choose a colour theme" onclick={() => (layout.themePicker = true)}>{theme.name}</button>
   <span class="item faint">Read Only</span>
+  {#if update.available}
+    <button class="item new" title="A new version of Diffscope is ready" onclick={() => (layout.updateDialog = true)}>Update to {update.available}</button>
+  {:else if update.current}
+    <button class="item faint" title="Version and updates" onclick={() => (layout.updateDialog = true)}>v{update.current}</button>
+  {/if}
 </footer>
 
 <style>
@@ -75,5 +81,6 @@
   button.item:hover { background: var(--bg-hover); color: var(--text); }
   .path { max-width: 50vw; display: block; line-height: 18px; }
   .spacer { flex: 1; }
+  button.item.new, button.item.new:hover { background: var(--accent); color: var(--on-accent); }
   .notice { color: var(--text); }
 </style>

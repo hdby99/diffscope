@@ -300,6 +300,28 @@ export interface SearchError {
 }
 
 /**
+ * UpdateStatus is what the UI shows about versions.
+ */
+export interface UpdateStatus {
+    "current": string;
+
+    /**
+     * newer version, or "" if none
+     */
+    "available": string;
+
+    /**
+     * what's new in it (Markdown)
+     */
+    "notes": string;
+
+    /**
+     * check on launch and once a day
+     */
+    "automatic": boolean;
+}
+
+/**
  * Workspace is the open workspace as the frontend sees it.
  */
 export interface Workspace {
