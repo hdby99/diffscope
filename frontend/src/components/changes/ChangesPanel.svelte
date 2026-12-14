@@ -21,7 +21,7 @@
   import type { FileChange, RepoStatus } from '../../lib/api'
 
   type Row =
-    | { kind: 'repo'; key: string; repo: RepoStatus }
+    | { kind: 'repo'; key: string; repo: RepoStatus; collapsed: boolean; count: number | null }
     | { kind: 'group'; key: string; label: string; count: number; collapsed: boolean }
     | { kind: 'base'; key: string; repoId: string; base: string; count: number | null }
     | { kind: 'file'; key: string; repoId: string; change: FileChange; spec: DiffSpec }
@@ -33,7 +33,10 @@
     const out: Row[] = []
     const many = git.repos.length > 1
     for (const repo of git.repos) {
-      if (many) out.push({ kind: 'repo', key: 'r:' + repo.repoId, repo })
+      // With several repositories, each one can be folded away to its header.
+      const folded = many && !!collapsed['repo:' + repo.top]
+      if (many) out.push({ kind: 'repo', key: 'r:' + repo.repoId, repo, collapsed: folded, count: changeCount(repo) })
+      if (folded) continue
       const fetchError = git.fetchErrors[repo.repoId]
       if (fetchError) out.push({ kind: 'note', key: 'fe:' + repo.repoId, text: 'Fetch failed: ' + fetchError, error: true })
       if (compare.mode === 'branch') branchRows(out, repo)
@@ -41,6 +44,19 @@
     }
     return out
   })
+
+  /** Files listed for a repository in the current mode, or null if not known yet. */
+  function changeCount(repo: RepoStatus): number | null {
+    if (compare.mode === 'uncommitted') return repo.error ? null : (repo.staged?.length ?? 0) + (repo.unstaged?.length ?? 0)
+    const res = compare.results[repo.repoId]
+    return res && !res.error ? res.files.length : null
+  }
+
+  /** Click folds one repository; ⌥-click folds or opens all of them. */
+  function toggleRepo(e: MouseEvent, repo: RepoStatus) {
+    const fold = !collapsed['repo:' + repo.top]
+    for (const r of e.altKey ? git.repos : [repo]) collapsed['repo:' + r.top] = fold
+  }
 
   function uncommittedRows(out: Row[], repo: RepoStatus) {
     if (repo.error) {
@@ -133,10 +149,14 @@
         {#snippet row(r: Row)}
           {#if r.kind === 'repo'}
             <div class="repo" title={r.repo.top}>
-              <Icon name="git" size={14} />
-              <span class="ellipsis">{r.repo.name}</span>
-              <span class="branch faint ellipsis">{r.repo.branch}{#if r.repo.ahead} ↑{r.repo.ahead}{/if}{#if r.repo.behind} ↓{r.repo.behind}{/if}</span>
+              <button class="fold" aria-expanded={!r.collapsed} title="{r.collapsed ? 'Expand' : 'Collapse'} {r.repo.name} (⌥-click for all)" onclick={(e) => toggleRepo(e, r.repo)}>
+                <span class="chev"><Icon name={r.collapsed ? 'chevronRight' : 'chevronDown'} size={11} /></span>
+                <Icon name="git" size={14} />
+                <span class="ellipsis">{r.repo.name}</span>
+                <span class="branch faint ellipsis">{r.repo.branch}{#if r.repo.ahead} ↑{r.repo.ahead}{/if}{#if r.repo.behind} ↓{r.repo.behind}{/if}</span>
+              </button>
               <button class="icon-btn row-fetch" class:spin={git.fetching[r.repo.repoId]} disabled={git.fetching[r.repo.repoId]} title="Fetch {r.repo.name}" onclick={() => fetchRepos([r.repo])}><Icon name="fetch" size={13} /></button>
+              {#if r.collapsed && r.count !== null}<span class="count">{r.count}</span>{/if}
             </div>
           {:else if r.kind === 'group'}
             <button class="group" onclick={() => (collapsed[r.key] = !collapsed[r.key])}>
@@ -192,8 +212,12 @@
   .seg.on { color: var(--text); background: rgba(255, 255, 255, 0.16); box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.35); }
   .check { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted); padding-left: 2px; }
   .check input { accent-color: var(--accent); margin: 0; }
-  .repo { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px 0 18px; font-weight: 600; color: var(--text); }
+  .repo { display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px 0 10px; font-weight: 600; color: var(--text); }
   .repo :global(svg) { color: var(--text-muted); }
+  .repo .count { margin-left: 4px; }
+  .fold { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; height: 24px; padding: 0 4px; border-radius: 5px; font-weight: 600; text-align: left; white-space: nowrap; }
+  .fold:hover { background: var(--bg-hover); }
+  .chev { display: inline-flex; width: 11px; flex-shrink: 0; }
   .branch { font-weight: 400; font-size: 11px; margin-left: auto; }
   .row-fetch { width: 20px; height: 20px; visibility: hidden; }
   .repo:hover .row-fetch, .row-fetch.spin { visibility: visible; }
