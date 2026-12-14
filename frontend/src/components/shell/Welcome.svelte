@@ -62,7 +62,7 @@
   .f-icon { display: inline-flex; color: var(--accent); margin-top: 1px; flex-shrink: 0; }
   .features b { display: block; font-weight: 600; }
   .f-sub { display: block; font-size: 12px; color: var(--text-muted); line-height: 1.4; margin-top: 1px; }
-  .note { margin: 14px 0 0; font-size: 11px; }
+  .note { margin: 14px 0 0; font-size: 11px; max-width: 300px; text-align: center; line-height: 1.5; }
   .action {
     display: flex; align-items: center; gap: 12px; width: 300px; padding: 10px 12px; border-radius: 9px; text-align: left;
     background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
