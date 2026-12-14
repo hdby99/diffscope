@@ -116,6 +116,17 @@ node capture.js ./raw && node frame.js ./raw ..
 
 `capture.js` clicks through the app (tree, diff, search, Quick Open, welcome) and waits for syntax highlighting before each shot. `frame.js` adds rounded corners, the window buttons and a shadow. Use a demo folder whose path you don't mind showing.
 
+## Releasing
+
+CI (`.github/workflows/ci.yml`) type-checks the frontend and runs the Go tests on every push to `main` and every pull request. It also makes releases:
+
+1. `build/set-version.sh 0.5.0` sets the version in all nine build files (`build/config.yml` is the one CI reads).
+2. Write `docs/releases/0.5.0.md`, the "What's new" part of the release notes. Without it the notes just list the commits.
+3. Commit and push to `main`.
+4. On GitHub: **Actions → CI → Run workflow**, tick **release** (and **draft** if you want to check it before it's public).
+
+The release job builds the universal app (Apple Silicon and Intel), zips it as `Diffscope-<version>-macOS-universal.zip`, checks the zip unpacks to a correctly signed app, and creates the release `v<version>` with install steps and the SHA-256 checksum. It refuses to run from another branch or to overwrite an existing release. The app is signed ad hoc, not notarized, as before.
+
 ## Rules this codebase follows
 
 - **Read-only.** Never add a backend method that writes to a workspace folder. If you need a new git command, add it to the allowlist in `internal/gitexec` *only* if it can't modify the repository. The single exception is `gitexec.Fetch`, which updates `origin/*` and nothing else; don't widen it to `pull`, `merge` or anything that touches files or local branches.
