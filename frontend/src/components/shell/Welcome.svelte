@@ -74,6 +74,6 @@
   .action-sub { display: block; font-size: 11px; color: var(--text-muted); }
   .error { color: var(--deleted); margin: 12px 0 0; }
   .recent { padding: 50px 14px 20px; overflow: auto; background: var(--bg-sidebar); box-shadow: inset 0.5px 0 0 var(--border-strong); }
-  :global(html.native) .recent { background: rgba(30, 30, 34, 0.25); }
+  :global(html.native:not([data-theme])) .recent { background: rgba(30, 30, 34, 0.25); }
   h2 { margin: 0 10px 8px; }
 </style>

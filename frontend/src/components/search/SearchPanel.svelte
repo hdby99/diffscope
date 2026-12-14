@@ -125,7 +125,7 @@
   .query input { width: 100%; padding-left: 25px; padding-right: 74px; border-radius: 7px; }
   .toggles { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); display: flex; gap: 1px; }
   .tog { font-size: 11px; font-family: var(--font-mono); width: 22px; height: 18px; border-radius: 4px; }
-  .tog.on { color: #fff; background: var(--accent); }
+  .tog.on { color: var(--on-accent); background: var(--accent); }
   .small { font-size: 11px; margin: 4px 0 0 2px; }
   .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
   .chip { font-size: 11px; padding: 1px 8px; border-radius: 5px; color: var(--text-muted); background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.1); }

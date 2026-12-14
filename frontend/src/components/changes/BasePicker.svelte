@@ -85,8 +85,8 @@
   .bp-list { overflow: auto; max-height: 50vh; padding: 0 6px 6px; }
   .bp-list:not(:empty) { border-top: 0.5px solid rgba(255, 255, 255, 0.1); padding-top: 6px; }
   .item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 10px; border-radius: 6px; text-align: left; white-space: nowrap; }
-  .item.active { background: var(--accent); color: #fff; }
-  .item.active .kind, .item.active .tag { color: rgba(255, 255, 255, 0.8); }
+  .item.active { background: var(--accent); color: var(--on-accent); }
+  .item.active .kind, .item.active .tag { color: color-mix(in srgb, var(--on-accent) 80%, transparent); }
   .name { font-weight: 500; min-width: 0; }
   .tag { font-size: 11px; color: var(--accent); }
   .kind { margin-left: auto; font-size: 11px; }

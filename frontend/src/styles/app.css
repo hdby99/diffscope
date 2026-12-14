@@ -34,6 +34,23 @@
   --sys-purple: #bf5af2;
   --sys-yellow: #ffd60a;
   --folder: #5ea8f2;
+  --on-accent: #ffffff;                /* text on an accent background */
+  --selection: #3f638b;                /* selected text in the code views */
+  --modal-bg: rgba(40, 40, 44, 0.78);
+
+  /* Syntax colours, in the spirit of Xcode's default dark theme */
+  --syn-keyword: #fc5fa3;
+  --syn-string: #fc6a5d;
+  --syn-attr: #fd8f3f;
+  --syn-number: #d0bf69;
+  --syn-comment: #7f8c98;
+  --syn-typedef: #5dd8ff;
+  --syn-type: #d0a8ff;
+  --syn-func: #a167e6;
+  --syn-def: #41a1c0;
+  --syn-prop: #67b7a4;
+  --syn-link: #5482ff;
+  --syn-heading: #ffffff;
 
   /* Git status */
   --added: var(--sys-green);
@@ -75,7 +92,8 @@ html, body, #app {
   cursor: default; /* Mac apps use the arrow cursor, not a pointing hand, on controls */
 }
 
-html.native, html.native body, html.native #app { background: transparent; }
+/* The frosted window shows through only in the Native Mac theme. */
+html.native:not([data-theme]), html.native:not([data-theme]) body, html.native:not([data-theme]) #app { background: transparent; }
 
 button {
   font: inherit;
@@ -110,7 +128,7 @@ input:focus { box-shadow: var(--focus-ring); border-color: transparent; }
   font-size: 13px;
 }
 .btn:active { background: rgba(255, 255, 255, 0.22); }
-.btn.primary { background: var(--accent); color: #fff; }
+.btn.primary { background: var(--accent); color: var(--on-accent); }
 .btn.primary:active { filter: brightness(1.15); }
 
 /* Borderless toolbar icon button */
@@ -155,9 +173,9 @@ input:focus { box-shadow: var(--focus-ring); border-color: transparent; }
 .row.selected { background: var(--bg-selected); }
 .list-focus:focus-within .row.selected {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
-.list-focus:focus-within .row.selected :is(.faint, .muted, .st-M, .st-A, .st-D, .st-R, .st-U, .st-\?) { color: rgba(255, 255, 255, 0.8); }
+.list-focus:focus-within .row.selected :is(.faint, .muted, .st-M, .st-A, .st-D, .st-R, .st-U, .st-\?) { color: color-mix(in srgb, var(--on-accent) 80%, transparent); }
 
 /* Small grey capsule with a number */
 .count {

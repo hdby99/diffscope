@@ -178,5 +178,5 @@
   .row-action { visibility: hidden; width: 18px; height: 18px; }
   .row:hover .row-action { visibility: visible; }
   :global(.list-focus:focus-within) .row.selected .kind,
-  :global(.list-focus:focus-within) .row.selected .chev { color: #fff; }
+  :global(.list-focus:focus-within) .row.selected .chev { color: var(--on-accent); }
 </style>

@@ -58,7 +58,7 @@
 
 <style>
   .sidebar { display: flex; flex-direction: column; height: 100%; background: var(--bg-sidebar); min-width: 0; }
-  :global(html.native) .sidebar { background: rgba(30, 30, 34, 0.25); } /* let the vibrancy through */
+  :global(html.native:not([data-theme])) .sidebar { background: rgba(30, 30, 34, 0.25); } /* let the vibrancy through */
   .titlebar { height: var(--titlebar-h); flex-shrink: 0; display: flex; align-items: center; padding: 0 10px; }
   .titlebar.mac { padding-left: 80px; } /* room for the red/yellow/green buttons */
   .ws { display: flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 5px; min-width: 0; font-weight: 600; color: var(--text); }
@@ -79,7 +79,7 @@
   }
   .badge {
     position: absolute; top: 2px; left: calc(50% + 7px);
-    background: var(--accent); color: #fff; border-radius: 7px; font-size: 9px; font-weight: 600; padding: 0 4px; line-height: 13px;
+    background: var(--accent); color: var(--on-accent); border-radius: 7px; font-size: 9px; font-weight: 600; padding: 0 4px; line-height: 13px;
   }
 
   .panel { flex: 1; min-height: 0; position: relative; }

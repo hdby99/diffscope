@@ -7,6 +7,7 @@
   import { layout } from '../../stores/layout.svelte'
   import { symbols } from '../../stores/symbols.svelte'
   import { nav } from '../../stores/nav.svelte'
+  import { theme } from '../../stores/theme.svelte'
   import { Clipboard } from '@wailsio/runtime'
 
   const active = $derived(editor.active)
@@ -60,6 +61,7 @@
     {#if editor.eol}<span class="item">{editor.eol}</span>{/if}
   {/if}
   {#if active}<span class="item">{editor.language}</span>{/if}
+  <button class="item" title="Choose a colour theme" onclick={() => (layout.themePicker = true)}>{theme.name}</button>
   <span class="item faint">Read Only</span>
 </footer>
 

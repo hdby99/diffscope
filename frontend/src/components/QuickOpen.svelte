@@ -109,12 +109,12 @@
   .qo-list { overflow: auto; max-height: 50vh; padding: 0 6px 6px; }
   .qo-list:not(:empty) { border-top: 0.5px solid rgba(255, 255, 255, 0.1); padding-top: 6px; }
   .item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 10px; border-radius: 6px; text-align: left; white-space: nowrap; }
-  .item.active { background: var(--accent); color: #fff; }
-  .item.active .path, .item.active .kind { color: rgba(255, 255, 255, 0.8); }
+  .item.active { background: var(--accent); color: var(--on-accent); }
+  .item.active .path, .item.active .kind { color: color-mix(in srgb, var(--on-accent) 80%, transparent); }
   .kind { display: inline-flex; color: var(--text-muted); }
   .name { font-weight: 500; }
   .path { font-size: 12px; min-width: 0; }
   .path :global(b) { color: var(--text); font-weight: 600; }
-  .item.active .path :global(b) { color: #fff; }
+  .item.active .path :global(b) { color: var(--on-accent); }
   .note { padding: 8px 10px; }
 </style>

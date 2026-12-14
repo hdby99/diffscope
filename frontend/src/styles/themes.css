@@ -1,0 +1,170 @@
+/* The extra dark themes. "Native Mac", the default, is the :root block in
+   app.css; a theme here overrides its colours when <html data-theme="..."> is
+   set (see stores/theme.svelte.ts, which also lists the names).
+   White and black overlays (hover, borders) work on all of them, so only the
+   surfaces, text, accent and syntax colours are redefined. */
+
+:root[data-theme="graphite"] {
+  --bg: #111113;
+  --bg-sidebar: #0b0b0c;
+  --bg-chrome: #151517;
+  --bg-elevated: #1c1c1f;
+  --text: #ececee;
+  --text-muted: #8a8a92;
+  --text-faint: #55555c;
+  --accent: #e4e4e7;
+  --on-accent: #111113;
+  --folder: #8a8a92;
+  --selection: #34343b;
+  --syn-keyword: #a9a9b3;
+  --syn-string: #b8c4a9;
+  --syn-attr: #c9b99a;
+  --syn-number: #c9b99a;
+  --syn-comment: #66666e;
+  --syn-typedef: #ececee;
+  --syn-type: #c9c9d1;
+  --syn-func: #ececee;
+  --syn-def: #c9c9d1;
+  --syn-prop: #b4b4bd;
+  --syn-link: #93c5fd;
+  --sys-green: #4ade80;
+  --sys-orange: #fbbf24;
+  --sys-red: #f87171;
+  --sys-cyan: #93c5fd;
+  --sys-purple: #c4b5fd;
+  --sys-yellow: #facc15;
+  --syn-heading: #ececee;
+  --modal-bg: color-mix(in srgb, #1c1c1f 82%, transparent);
+}
+
+:root[data-theme="github-dark"] {
+  --bg: #0d1117;
+  --bg-sidebar: #010409;
+  --bg-chrome: #161b22;
+  --bg-elevated: #1c2128;
+  --text: #e6edf3;
+  --text-muted: #8d96a0;
+  --text-faint: #6e7681;
+  --accent: #1f6feb;
+  --on-accent: #ffffff;
+  --folder: #54aeff;
+  --selection: #264f78;
+  --syn-keyword: #ff7b72;
+  --syn-string: #a5d6ff;
+  --syn-attr: #79c0ff;
+  --syn-number: #79c0ff;
+  --syn-comment: #8b949e;
+  --syn-typedef: #ffa657;
+  --syn-type: #ffa657;
+  --syn-func: #d2a8ff;
+  --syn-def: #d2a8ff;
+  --syn-prop: #79c0ff;
+  --syn-link: #58a6ff;
+  --sys-green: #3fb950;
+  --sys-orange: #d29922;
+  --sys-red: #f85149;
+  --sys-cyan: #58a6ff;
+  --sys-purple: #bc8cff;
+  --sys-yellow: #e3b341;
+  --syn-heading: #e6edf3;
+  --modal-bg: color-mix(in srgb, #1c2128 82%, transparent);
+}
+
+:root[data-theme="catppuccin-mocha"] {
+  --bg: #1e1e2e;
+  --bg-sidebar: #181825;
+  --bg-chrome: #181825;
+  --bg-elevated: #313244;
+  --text: #cdd6f4;
+  --text-muted: #9399b2;
+  --text-faint: #6c7086;
+  --accent: #cba6f7;
+  --on-accent: #11111b;
+  --folder: #89b4fa;
+  --selection: #45475a;
+  --syn-keyword: #cba6f7;
+  --syn-string: #a6e3a1;
+  --syn-attr: #fab387;
+  --syn-number: #fab387;
+  --syn-comment: #9399b2;
+  --syn-typedef: #f9e2af;
+  --syn-type: #f9e2af;
+  --syn-func: #89b4fa;
+  --syn-def: #89dceb;
+  --syn-prop: #b4befe;
+  --syn-link: #89b4fa;
+  --sys-green: #a6e3a1;
+  --sys-orange: #f9e2af;
+  --sys-red: #f38ba8;
+  --sys-cyan: #89dceb;
+  --sys-purple: #cba6f7;
+  --sys-yellow: #f9e2af;
+  --syn-heading: #cdd6f4;
+  --modal-bg: color-mix(in srgb, #313244 82%, transparent);
+}
+
+:root[data-theme="tokyo-night"] {
+  --bg: #1a1b26;
+  --bg-sidebar: #16161e;
+  --bg-chrome: #16161e;
+  --bg-elevated: #24283b;
+  --text: #c0caf5;
+  --text-muted: #7a83ad;
+  --text-faint: #565f89;
+  --accent: #7aa2f7;
+  --on-accent: #15161e;
+  --folder: #7aa2f7;
+  --selection: #33467c;
+  --syn-keyword: #bb9af7;
+  --syn-string: #9ece6a;
+  --syn-attr: #ff9e64;
+  --syn-number: #ff9e64;
+  --syn-comment: #737aa2;
+  --syn-typedef: #2ac3de;
+  --syn-type: #2ac3de;
+  --syn-func: #7aa2f7;
+  --syn-def: #c0caf5;
+  --syn-prop: #73daca;
+  --syn-link: #7dcfff;
+  --sys-green: #9ece6a;
+  --sys-orange: #e0af68;
+  --sys-red: #f7768e;
+  --sys-cyan: #7dcfff;
+  --sys-purple: #bb9af7;
+  --sys-yellow: #e0af68;
+  --syn-heading: #c0caf5;
+  --modal-bg: color-mix(in srgb, #24283b 82%, transparent);
+}
+
+:root[data-theme="rose-pine"] {
+  --bg: #191724;
+  --bg-sidebar: #1f1d2e;
+  --bg-chrome: #1f1d2e;
+  --bg-elevated: #26233a;
+  --text: #e0def4;
+  --text-muted: #908caa;
+  --text-faint: #6e6a86;
+  --accent: #c4a7e7;
+  --on-accent: #191724;
+  --folder: #9ccfd8;
+  --selection: #403d52;
+  --syn-keyword: #31748f;
+  --syn-string: #f6c177;
+  --syn-attr: #ebbcba;
+  --syn-number: #ebbcba;
+  --syn-comment: #6e6a86;
+  --syn-typedef: #9ccfd8;
+  --syn-type: #9ccfd8;
+  --syn-func: #ebbcba;
+  --syn-def: #c4a7e7;
+  --syn-prop: #9ccfd8;
+  --syn-link: #c4a7e7;
+  --sys-green: #8fd19e;
+  --sys-orange: #f6c177;
+  --sys-red: #eb6f92;
+  --sys-cyan: #9ccfd8;
+  --sys-purple: #c4a7e7;
+  --sys-yellow: #f6c177;
+  --syn-heading: #e0def4;
+  --modal-bg: color-mix(in srgb, #26233a 82%, transparent);
+}

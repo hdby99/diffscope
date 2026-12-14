@@ -16,7 +16,7 @@
   /* Like Spotlight: no dimming, a frosted rounded panel floating near the top. */
   .backdrop { position: fixed; inset: 0; z-index: 50; display: flex; justify-content: center; align-items: flex-start; padding-top: 14vh; }
   .dialog {
-    background: rgba(40, 40, 44, 0.78);
+    background: var(--modal-bg);
     -webkit-backdrop-filter: blur(40px) saturate(180%);
     backdrop-filter: blur(40px) saturate(180%);
     border-radius: 12px;

@@ -106,3 +106,17 @@ export function Rename(id: string, name: string): $CancellablePromise<void> {
 export function SaveUIState(ui: store$0.UIState): $CancellablePromise<void> {
     return $Call.ByID(1714471041, ui);
 }
+
+/**
+ * SetTheme saves the colour theme. It applies to every workspace.
+ */
+export function SetTheme(theme: string): $CancellablePromise<void> {
+    return $Call.ByID(1821181826, theme);
+}
+
+/**
+ * Theme returns the saved colour theme, or "" for the default.
+ */
+export function Theme(): $CancellablePromise<string> {
+    return $Call.ByID(1778623648);
+}

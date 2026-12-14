@@ -33,6 +33,7 @@ const CurrentVersion = 1
 type File struct {
 	Version         int         `json:"version"`
 	LastWorkspaceID string      `json:"lastWorkspaceId"`
+	Theme           string      `json:"theme,omitempty"` // colour theme, for all workspaces; "" = default
 	Workspaces      []Workspace `json:"workspaces"`
 }
 

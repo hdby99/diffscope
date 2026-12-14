@@ -211,6 +211,18 @@ func (w *WorkspaceService) RemoveFolder(rootID string) (*Workspace, error) {
 	})
 }
 
+// Theme returns the saved colour theme, or "" for the default.
+func (w *WorkspaceService) Theme() string {
+	var theme string
+	w.store.Read(func(f *store.File) { theme = f.Theme })
+	return theme
+}
+
+// SetTheme saves the colour theme. It applies to every workspace.
+func (w *WorkspaceService) SetTheme(theme string) {
+	w.store.Update(func(f *store.File) { f.Theme = theme })
+}
+
 // SaveUIState records open tabs, scroll positions, sidebar tab and width.
 // Called often by the frontend; the store batches the writes.
 func (w *WorkspaceService) SaveUIState(ui store.UIState) {

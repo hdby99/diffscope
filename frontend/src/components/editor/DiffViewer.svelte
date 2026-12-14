@@ -173,9 +173,9 @@
     display: flex; align-items: center; gap: 8px; height: 30px; flex-shrink: 0;
     padding: 0 8px 0 14px; background: var(--bg-chrome); box-shadow: inset 0 -0.5px 0 var(--border-strong);
   }
-  .mode { font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: rgba(255, 159, 10, 0.18); color: var(--sys-orange); }
-  .mode.staged { background: rgba(48, 209, 88, 0.16); color: var(--sys-green); }
-  .mode.branch { background: rgba(191, 90, 242, 0.18); color: var(--sys-purple); }
+  .mode { font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: color-mix(in srgb, var(--sys-orange) 18%, transparent); color: var(--sys-orange); }
+  .mode.staged { background: color-mix(in srgb, var(--sys-green) 16%, transparent); color: var(--sys-green); }
+  .mode.branch { background: color-mix(in srgb, var(--sys-purple) 18%, transparent); color: var(--sys-purple); }
   .status { font-size: 11px; }
   .path { flex: 1; min-width: 0; font-size: 12px; }
   .sides { font-size: 11px; }
@@ -192,11 +192,11 @@
   .host.deleted :global(.cm-content) { opacity: 0.75; }
   .host :global(.cm-editor.cm-focused) { outline: none; }
   .host :global(.cm-merge-a) { border-right: 0.5px solid var(--border-strong); }
-  .host :global(.cm-merge-a .cm-changedLine), .host :global(.cm-deletedChunk) { background-color: rgba(255, 69, 58, 0.11); }
-  .host :global(.cm-merge-b .cm-changedLine) { background-color: rgba(48, 209, 88, 0.1); }
+  .host :global(.cm-merge-a .cm-changedLine), .host :global(.cm-deletedChunk) { background-color: color-mix(in srgb, var(--sys-red) 11%, transparent); }
+  .host :global(.cm-merge-b .cm-changedLine) { background-color: color-mix(in srgb, var(--sys-green) 10%, transparent); }
   /* Word-level highlight: only useful on lines that were partly edited. */
-  .host :global(.cm-merge-a .cm-changedText) { background: rgba(255, 69, 58, 0.3); border-radius: 2px; }
-  .host :global(.cm-merge-b .cm-changedText) { background: rgba(48, 209, 88, 0.28); border-radius: 2px; }
+  .host :global(.cm-merge-a .cm-changedText) { background: color-mix(in srgb, var(--sys-red) 30%, transparent); border-radius: 2px; }
+  .host :global(.cm-merge-b .cm-changedText) { background: color-mix(in srgb, var(--sys-green) 28%, transparent); border-radius: 2px; }
   /* Lines that are entirely new or entirely removed (marked by
      markFullyChangedLines) get only the soft line tint, so their code keeps
      its normal syntax colours. */

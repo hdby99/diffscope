@@ -51,10 +51,10 @@
   .hint { font-size: 11px; margin-left: auto; }
   .list { overflow: auto; padding: 6px; outline: none; }
   .item { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 6px 10px; border-radius: 6px; text-align: left; }
-  .item.active { background: var(--accent); color: #fff; }
+  .item.active { background: var(--accent); color: var(--on-accent); }
   .top { display: flex; align-items: baseline; gap: 8px; }
   .path { font-weight: 500; }
   .kind { margin-left: auto; font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
   .preview { font-size: 12px; color: var(--text-muted); max-width: 100%; }
-  .item.active .kind, .item.active .preview, .item.active .faint { color: rgba(255, 255, 255, 0.8); }
+  .item.active .kind, .item.active .preview, .item.active .faint { color: color-mix(in srgb, var(--on-accent) 80%, transparent); }
 </style>

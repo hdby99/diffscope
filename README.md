@@ -35,6 +35,7 @@ Built with **Go** (backend) + **Svelte** (frontend) using **[Wails v3](https://v
 | **Quick Open** | <kbd>⌘P</kbd> to jump to any file by typing part of its name. |
 | **Go to definition** | <kbd>⌘</kbd>-click a name, or press <kbd>F12</kbd>, to jump to where it's defined, in any highlighted language. Several matches open a picker. |
 | **Back / forward** | <kbd>⌘[</kbd> and <kbd>⌘]</kbd> (or the ‹ › buttons) step through the files and diffs you've viewed, restoring the cursor and scroll position. |
+| **Themes** | Six dark themes: Native Mac (default), Graphite, GitHub Dark, Catppuccin Mocha, Tokyo Night and Rosé Pine. Click the theme name in the status bar. |
 | **Live refresh** | Edit files elsewhere or run `git add` in a terminal and the tree, open files and Changes panel update by themselves. |
 
 ## Quick start

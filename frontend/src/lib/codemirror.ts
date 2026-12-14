@@ -29,41 +29,41 @@ import { defaultKeymap } from '@codemirror/commands'
 import { tags as t } from '@lezer/highlight'
 
 /**
- * Syntax colours, in the spirit of Xcode's default dark theme: pink keywords,
- * coral strings, gold numbers, cyan type declarations, violet calls.
+ * Syntax colours. The actual values are CSS variables (--syn-*) set by the
+ * current theme: see styles/app.css and styles/themes.css.
  *
  * CodeMirror's parsers label every piece of code with a "tag" (keyword,
  * string, comment, ...). A HighlightStyle maps tags to styles.
  */
 const syntax = HighlightStyle.define([
-  { tag: [t.keyword, t.controlKeyword, t.moduleKeyword, t.definitionKeyword, t.operatorKeyword, t.modifier, t.self, t.bool, t.null, t.atom], color: '#fc5fa3', fontWeight: '600' },
-  { tag: [t.string, t.special(t.string), t.docString], color: '#fc6a5d' },
-  { tag: [t.regexp, t.escape], color: '#fd8f3f' },
-  { tag: [t.number, t.integer, t.float, t.character], color: '#d0bf69' },
-  { tag: [t.comment, t.lineComment, t.blockComment, t.docComment], color: '#7f8c98' },
-  { tag: [t.definition(t.typeName), t.definition(t.className)], color: '#5dd8ff' },
-  { tag: [t.typeName, t.className, t.namespace, t.standard(t.typeName)], color: '#d0a8ff' },
-  { tag: [t.function(t.variableName), t.function(t.propertyName), t.standard(t.variableName)], color: '#a167e6' },
-  { tag: [t.definition(t.variableName), t.definition(t.function(t.variableName)), t.definition(t.propertyName)], color: '#41a1c0' },
-  { tag: [t.propertyName], color: '#67b7a4' },
-  { tag: [t.constant(t.variableName), t.labelName], color: '#d0a8ff' },
-  { tag: [t.meta, t.annotation, t.attributeName, t.processingInstruction], color: '#fd8f3f' },
-  { tag: [t.tagName], color: '#fc5fa3' },
-  { tag: [t.url, t.link], color: '#5482ff', textDecoration: 'underline' },
-  { tag: t.heading, color: '#ffffff', fontWeight: '700' },
+  { tag: [t.keyword, t.controlKeyword, t.moduleKeyword, t.definitionKeyword, t.operatorKeyword, t.modifier, t.self, t.bool, t.null, t.atom], color: 'var(--syn-keyword)', fontWeight: '600' },
+  { tag: [t.string, t.special(t.string), t.docString], color: 'var(--syn-string)' },
+  { tag: [t.regexp, t.escape], color: 'var(--syn-attr)' },
+  { tag: [t.number, t.integer, t.float, t.character], color: 'var(--syn-number)' },
+  { tag: [t.comment, t.lineComment, t.blockComment, t.docComment], color: 'var(--syn-comment)' },
+  { tag: [t.definition(t.typeName), t.definition(t.className)], color: 'var(--syn-typedef)' },
+  { tag: [t.typeName, t.className, t.namespace, t.standard(t.typeName)], color: 'var(--syn-type)' },
+  { tag: [t.function(t.variableName), t.function(t.propertyName), t.standard(t.variableName)], color: 'var(--syn-func)' },
+  { tag: [t.definition(t.variableName), t.definition(t.function(t.variableName)), t.definition(t.propertyName)], color: 'var(--syn-def)' },
+  { tag: [t.propertyName], color: 'var(--syn-prop)' },
+  { tag: [t.constant(t.variableName), t.labelName], color: 'var(--syn-type)' },
+  { tag: [t.meta, t.annotation, t.attributeName, t.processingInstruction], color: 'var(--syn-attr)' },
+  { tag: [t.tagName], color: 'var(--syn-keyword)' },
+  { tag: [t.url, t.link], color: 'var(--syn-link)', textDecoration: 'underline' },
+  { tag: t.heading, color: 'var(--syn-heading)', fontWeight: '700' },
   { tag: t.emphasis, fontStyle: 'italic' },
   { tag: t.strong, fontWeight: '700' },
   { tag: t.strikethrough, textDecoration: 'line-through' },
-  { tag: t.invalid, color: '#ff453a' },
-  { tag: [t.inserted], color: '#30d158' },
-  { tag: [t.deleted], color: '#ff453a' },
-  { tag: [t.changed], color: '#ff9f0a' },
+  { tag: t.invalid, color: 'var(--sys-red)' },
+  { tag: [t.inserted], color: 'var(--sys-green)' },
+  { tag: [t.deleted], color: 'var(--sys-red)' },
+  { tag: [t.changed], color: 'var(--sys-orange)' },
 ])
 
 /** Editor chrome: background, gutter, selection, cursor. Uses the app's CSS variables. */
 const appTheme = EditorView.theme(
   {
-    '&': { height: '100%', backgroundColor: 'var(--bg)', color: 'rgba(255,255,255,0.86)', fontSize: '12.5px' },
+    '&': { height: '100%', backgroundColor: 'var(--bg)', color: 'var(--text)', fontSize: '12.5px' },
     '.cm-scroller': { fontFamily: 'var(--font-mono)' },
     '.cm-content': { caretColor: '#ffffff', padding: '6px 0' },
     '.cm-cursor, .cm-dropCursor': { borderLeftColor: '#ffffff', borderLeftWidth: '1.5px' },
@@ -72,7 +72,7 @@ const appTheme = EditorView.theme(
     '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'rgba(255,255,255,0.75)' },
     '.cm-activeLine': { backgroundColor: 'rgba(255,255,255,0.035)' },
     '.cm-foldGutter .cm-gutterElement': { color: 'rgba(255,255,255,0.3)' },
-    '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': { backgroundColor: '#3f638b !important' },
+    '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': { backgroundColor: 'var(--selection) !important' },
     '.cm-selectionMatch': { backgroundColor: 'rgba(255,255,255,0.1)' },
     '&.cm-focused .cm-matchingBracket': { backgroundColor: 'rgba(255,255,255,0.14)', outline: 'none' },
     '.cm-panels': { backgroundColor: 'var(--bg-chrome)', color: 'var(--text)' },
