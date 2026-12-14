@@ -4,15 +4,38 @@
   import { editor } from '../../stores/editor.svelte'
   import { git } from '../../stores/git.svelte'
   import { workspace } from '../../stores/workspace.svelte'
-  import { tree } from '../../stores/tree.svelte'
   import { layout } from '../../stores/layout.svelte'
   import { symbols } from '../../stores/symbols.svelte'
   import { nav } from '../../stores/nav.svelte'
+  import { Clipboard } from '@wailsio/runtime'
 
   const active = $derived(editor.active)
   const root = $derived(active?.kind === 'file' ? workspace.rootsById.get(active.rootId) : undefined)
   const repoId = $derived(active?.kind === 'diff' ? active.repoId : root?.repoId)
   const repo = $derived(repoId ? git.repoById(repoId) : git.repos.length === 1 ? git.repos[0] : undefined)
+
+  // The path shown at the bottom, plus its full path on disk.
+  const file = $derived.by(() => {
+    if (active?.kind === 'file') {
+      const multi = (workspace.current?.roots?.length ?? 0) > 1
+      return { shown: (multi ? `${root?.label}/` : '') + active.path, relative: active.path, full: `${root?.path}/${active.path}` }
+    }
+    if (active?.kind === 'diff') {
+      const top = git.repoById(active.repoId)?.top
+      return { shown: active.change.path, relative: active.change.path, full: `${top}/${active.change.path}` }
+    }
+  })
+
+  async function copyPath(e: MouseEvent) {
+    if (!file) return
+    const text = e.altKey ? file.relative : file.full
+    try {
+      await Clipboard.SetText(text)
+      nav.say(e.altKey ? 'Copied relative path' : 'Copied full path')
+    } catch {
+      nav.say('Could not copy the path')
+    }
+  }
 </script>
 
 <footer class="status">
@@ -22,10 +45,8 @@
       {repo.branch || '—'}{#if repo.ahead} ↑{repo.ahead}{/if}{#if repo.behind} ↓{repo.behind}{/if}
     </button>
   {/if}
-  {#if active?.kind === 'file'}
-    <button class="item path ellipsis" title="Reveal in Explorer" onclick={() => { layout.showTab('files'); void tree.reveal(active.rootId, active.path) }}>
-      {#if (workspace.current?.roots?.length ?? 0) > 1}{root?.label}/{/if}{active.path}
-    </button>
+  {#if file}
+    <button class="item path ellipsis" title="Click to copy the full path (⌥-click for the relative path)" onclick={copyPath}>{file.shown}</button>
   {/if}
   <div class="spacer"></div>
   {#if nav.notice}<span class="item notice">{nav.notice}</span>{/if}

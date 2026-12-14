@@ -84,6 +84,16 @@
     })
   })
 
+  // Show the file you're looking at in the tree: expand its folders and select it.
+  $effect(() => {
+    void editor.activeId
+    untrack(() => {
+      const t = editor.active
+      if (t?.kind === 'file') void tree.reveal(t.rootId, t.path)
+      else if (t?.kind === 'diff' && t.change.rootId && t.change.status !== 'D') void tree.reveal(t.change.rootId, t.change.rootPath)
+    })
+  })
+
   // Auto-save the UI state ~0.5 s after it changes (the backend adds its own
   // ~1 s delay before writing to disk).
   let saveTimer: ReturnType<typeof setTimeout> | undefined

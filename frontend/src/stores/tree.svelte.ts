@@ -88,10 +88,14 @@ class TreeStore {
   }
 
   /** Expand every parent folder of a file, select it and scroll to it. */
+  private revealSeq = 0
+
   async reveal(rootId: string, path: string) {
+    const seq = ++this.revealSeq
     const parts = path.split('/')
     await this.toggle(rootId, '', true)
     for (let i = 1; i < parts.length; i++) await this.toggle(rootId, parts.slice(0, i).join('/'), true)
+    if (seq !== this.revealSeq) return // another file was opened meanwhile
     const key = fileKey(rootId, path)
     this.selected = key
     this.revealKey = { key, n: (this.revealKey?.n ?? 0) + 1 }

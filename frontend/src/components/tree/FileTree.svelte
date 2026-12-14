@@ -4,6 +4,7 @@
   Keyboard: ↑/↓ move, → expands, ← collapses or goes to the parent, Enter opens.
 -->
 <script lang="ts">
+  import { untrack } from 'svelte'
   import VirtualList from '../VirtualList.svelte'
   import Icon from '../Icon.svelte'
   import FileIcon from '../FileIcon.svelte'
@@ -17,12 +18,17 @@
   let list: VirtualList<TreeRow> | undefined = $state()
   const ROW = 24
 
-  // Scroll to a row when something asks the tree to reveal a file.
+  // Scroll to a row when something asks the tree to reveal a file. Each request
+  // scrolls once (otherwise expanding any folder later would jump back), and
+  // only as far as needed, so clicking a visible file doesn't move the list.
+  let scrolled: unknown
   $effect(() => {
     const r = tree.revealKey
-    if (!r) return
+    if (!r || r === scrolled) return
     const i = tree.rows.findIndex((row) => row.key === r.key)
-    if (i >= 0) list?.scrollToIndex(i, true)
+    if (i < 0 || !list) return
+    scrolled = r
+    untrack(() => list?.scrollToIndex(i))
   })
 
   function activate(row: TreeRow, pin = false) {
