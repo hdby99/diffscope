@@ -15,6 +15,32 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * Branches lists local branches, remote branches and tags.
+ */
+export function Branches(repoID: string): $CancellablePromise<$models.BranchList | null> {
+    return $Call.ByID(1555904594, repoID);
+}
+
+/**
+ * Compare lists the files changed since this branch split off from base (a
+ * full ref name). With includeUncommitted, the "after" side is the working
+ * copy, so uncommitted edits and new untracked files count too; otherwise it
+ * is the last commit (HEAD).
+ */
+export function Compare(repoID: string, base: string, includeUncommitted: boolean): $CancellablePromise<$models.Comparison | null> {
+    return $Call.ByID(4060680401, repoID, base, includeUncommitted);
+}
+
+/**
+ * CompareDiffPair returns the two versions of one file for a branch
+ * comparison: as it was where the branch split off from base, and as it is
+ * now (the working copy, or the last commit if includeUncommitted is false).
+ */
+export function CompareDiffPair(repoID: string, base: string, change: $models.FileChange, includeUncommitted: boolean): $CancellablePromise<$models.DiffPair | null> {
+    return $Call.ByID(1616238462, repoID, base, change, includeUncommitted);
+}
+
+/**
  * DiffPair returns the "before" and "after" text for one changed file.
  * 
  * 	mode "staged":   last commit (HEAD)  vs  staged copy (the index)
@@ -25,6 +51,16 @@ import * as $models from "./models.js";
  */
 export function DiffPair(repoID: string, change: $models.FileChange, mode: string): $CancellablePromise<$models.DiffPair | null> {
     return $Call.ByID(1031196365, repoID, change, mode);
+}
+
+/**
+ * Fetch downloads new commits from the current branch's remote (origin by
+ * default) and updates the remote-tracking branches, such as origin/main.
+ * It's the one thing in the app that writes to a repository, and it never
+ * changes your files, your own branches or what's staged.
+ */
+export function Fetch(repoID: string): $CancellablePromise<void> {
+    return $Call.ByID(2457115854, repoID);
 }
 
 /**

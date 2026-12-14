@@ -15,6 +15,8 @@ export {
 };
 
 export type {
+    BranchList,
+    Comparison,
     DiffPair,
     Entry,
     FileChange,
@@ -25,6 +27,7 @@ export type {
     GitChangedEvent,
     Match,
     Query,
+    Ref,
     RepoStatus,
     Root,
     RootChange,

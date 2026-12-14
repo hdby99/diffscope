@@ -82,7 +82,7 @@ For these, Go *emits events* and the frontend *listens*:
 
 **Repos.** On opening a workspace, the backend asks git which repository each root belongs to. Two roots inside the same repository share one repo, which is why the Changes panel lists it only once.
 
-**Read-only by design.** No backend method writes to your folders. The git runner refuses any git command that isn't on a short read-only allowlist (`status`, `cat-file`, `ls-files`, `rev-parse`). The only file the app ever writes is its own `workspaces.json`.
+**Read-only by design.** No backend method writes to your folders. The git runner refuses any git command that isn't on a short read-only allowlist (`status`, `cat-file`, `ls-files`, `rev-parse`, `for-each-ref`, `merge-base`, `diff`), and refuses `diff --output` and external diff tools. The one exception is **Fetch**: `gitexec.Fetch` runs `git fetch` with fixed arguments, which downloads commits and updates the remote-tracking branches (`origin/*`) but never your files, your own branches or the index. Apart from that, the only file the app writes is its own `workspaces.json`.
 
 **Safety.** The frontend only ever sends *relative* paths. Before touching the disk, `internal/pathguard` checks the resolved path is still inside its root, so `../../etc/passwd` or a symlink pointing outside the folder is refused.
 

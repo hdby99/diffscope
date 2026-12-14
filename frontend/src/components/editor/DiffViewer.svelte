@@ -13,6 +13,7 @@
   import { viewerExtensions, loadLanguage, markFullyChangedLines } from '../../lib/codemirror'
   import { GitService, errorText, type DiffPair } from '../../lib/api'
   import { editor, type DiffTab } from '../../stores/editor.svelte'
+  import { shortRef } from '../../stores/compare.svelte'
   import Icon from '../Icon.svelte'
 
   let { tab }: { tab: DiffTab } = $props()
@@ -48,7 +49,10 @@
     const my = ++token
     error = ''
     try {
-      const dp = await GitService.DiffPair(tab.repoId, tab.change, tab.mode)
+      const dp =
+        tab.mode === 'compare'
+          ? await GitService.CompareDiffPair(tab.repoId, tab.base ?? '', tab.change, !!tab.uncommitted)
+          : await GitService.DiffPair(tab.repoId, tab.change, tab.mode)
       const lang = await loadLanguage(tab.change.path)
       if (my !== token || !dp) return
       editor.language = lang.name
@@ -129,12 +133,16 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="diff" role="region" aria-label="Diff" {onkeydown}>
   <header>
-    <span class="mode" class:staged={tab.mode === 'staged'}>{tab.mode === 'staged' ? 'Staged' : 'Unstaged'}</span>
+    <span class="mode" class:staged={tab.mode === 'staged'} class:branch={tab.mode === 'compare'}>{tab.mode === 'staged' ? 'Staged' : tab.mode === 'compare' ? 'Branch' : 'Unstaged'}</span>
     <span class="st-{tab.change.status} status">{label[tab.change.status] ?? tab.change.status}</span>
     <span class="path ellipsis mono">
       {#if tab.change.oldPath}<span class="faint">{tab.change.oldPath} → </span>{/if}{tab.change.path}
     </span>
-    <span class="sides faint">{tab.mode === 'staged' ? 'last commit ↔ staged' : 'staged ↔ working copy'}</span>
+    {#if tab.mode === 'compare'}
+      <span class="sides faint" title="Left: the file where this branch split off from {shortRef(tab.base)}. Right: {tab.uncommitted ? 'the file on disk, including uncommitted edits' : 'the last commit'}.">{shortRef(tab.base)} (split point) ↔ {tab.uncommitted ? 'working copy' : 'last commit'}</span>
+    {:else}
+      <span class="sides faint">{tab.mode === 'staged' ? 'last commit ↔ staged' : 'staged ↔ working copy'}</span>
+    {/if}
     {#if kind === 'both'}
       <button class="icon-btn" title="Previous change (⌥↑)" onclick={() => go(-1)}><Icon name="up" size={14} /></button>
       <button class="icon-btn" title="Next change (⌥↓)" onclick={() => go(1)}><Icon name="down" size={14} /></button>
@@ -154,7 +162,7 @@
   {:else if pair && kind === 'deleted'}
     <div class="banner deleted">Deleted file · {lineCount(pair.original).toLocaleString()} lines, all removed</div>
   {:else if pair && pair.original === pair.modified}
-    <div class="banner">{tab.change.oldPath ? 'Renamed only; the contents are unchanged.' : 'No differences (the change may have been committed or reverted).'}</div>
+    <div class="banner">{tab.change.oldPath ? 'Renamed only; the contents are unchanged.' : tab.mode === 'compare' ? 'No differences from the split point.' : 'No differences (the change may have been committed or reverted).'}</div>
   {/if}
   <div class="host" class:added={kind === 'added'} class:deleted={kind === 'deleted'} bind:this={host}></div>
 </div>
@@ -167,6 +175,7 @@
   }
   .mode { font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: rgba(255, 159, 10, 0.18); color: var(--sys-orange); }
   .mode.staged { background: rgba(48, 209, 88, 0.16); color: var(--sys-green); }
+  .mode.branch { background: rgba(191, 90, 242, 0.18); color: var(--sys-purple); }
   .status { font-size: 11px; }
   .path { flex: 1; min-width: 0; font-size: 12px; }
   .sides { font-size: 11px; }

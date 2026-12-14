@@ -39,7 +39,7 @@
       </span>
     </button>
     {#if workspace.error}<p class="error">{workspace.error}</p>{/if}
-    <p class="note faint">Read-only: Diffscope never changes your files or repositories.</p>
+    <p class="note faint">Read-only: Diffscope never changes your files, branches or staged changes. Fetch only updates origin/*.</p>
   </section>
   <section class="recent">
     <h2 class="section-title">Recent Workspaces</h2>

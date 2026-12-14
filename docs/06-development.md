@@ -118,7 +118,7 @@ node capture.js ./raw && node frame.js ./raw ..
 
 ## Rules this codebase follows
 
-- **Read-only.** Never add a backend method that writes to a workspace folder. If you need a new git command, add it to the allowlist in `internal/gitexec` *only* if it can't modify the repository.
+- **Read-only.** Never add a backend method that writes to a workspace folder. If you need a new git command, add it to the allowlist in `internal/gitexec` *only* if it can't modify the repository. The single exception is `gitexec.Fetch`, which updates `origin/*` and nothing else; don't widen it to `pull`, `merge` or anything that touches files or local branches.
 - **Every disk path goes through `pathguard.Resolve`.**
 - **Exported = public API.** Anything exported on a service is callable from the UI. Keep helpers lowercase.
 - **Big lists use `$state.raw`** and are replaced, not mutated, in the frontend.

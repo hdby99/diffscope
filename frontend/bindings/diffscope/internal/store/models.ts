@@ -26,4 +26,13 @@ export interface UIState {
     "sidebarWidth": number;
     "openFiles": OpenFile[] | null;
     "activeFile": FileRef | null;
+
+    /**
+     * Changes panel: "uncommitted" (default) or "branch", the branch each
+     * repository is compared with (repository folder -> full ref name), and
+     * whether a branch comparison leaves out uncommitted work.
+     */
+    "changesMode"?: string;
+    "compareBases"?: { [_ in string]?: string } | null;
+    "compareCommittedOnly"?: boolean;
 }

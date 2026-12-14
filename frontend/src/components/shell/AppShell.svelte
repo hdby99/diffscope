@@ -9,6 +9,7 @@
   import EditorArea from '../editor/EditorArea.svelte'
   import QuickOpen from '../QuickOpen.svelte'
   import DefinitionPicker from '../DefinitionPicker.svelte'
+  import BasePicker from '../changes/BasePicker.svelte'
   import { nav } from '../../stores/nav.svelte'
   import { layout } from '../../stores/layout.svelte'
   import { editor } from '../../stores/editor.svelte'
@@ -74,6 +75,7 @@
 
 {#if layout.quickOpen}<QuickOpen bind:files={quickOpenFiles} />{/if}
 {#if nav.picker}<DefinitionPicker />{/if}
+{#if layout.basePicker}<BasePicker repoId={layout.basePicker} />{/if}
 {#if layout.switcher}<WorkspaceSwitcher />{/if}
 
 <style>

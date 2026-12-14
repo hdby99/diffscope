@@ -6,6 +6,37 @@
 import * as store$0 from "../internal/store/models.js";
 
 /**
+ * BranchList is everything the "Compare with" picker offers.
+ */
+export interface BranchList {
+    "refs": Ref[] | null;
+
+    /**
+     * suggested base (full name), or "" if none
+     */
+    "default": string;
+}
+
+/**
+ * Comparison is the list of files changed since the branch split from Base.
+ */
+export interface Comparison {
+    "repoId": string;
+
+    /**
+     * full ref name
+     */
+    "base": string;
+
+    /**
+     * commit hash where the branch split off
+     */
+    "mergeBase": string;
+    "files": FileChange[] | null;
+    "truncated": boolean;
+}
+
+/**
  * DiffPair is the two versions of a file that the side-by-side diff compares.
  */
 export interface DiffPair {
@@ -159,6 +190,26 @@ export interface Query {
      * root IDs to search; empty = all
      */
     "roots": string[] | null;
+}
+
+/**
+ * Ref is a branch, remote branch or tag you can compare with.
+ */
+export interface Ref {
+    /**
+     * full name, e.g. refs/remotes/origin/main
+     */
+    "ref": string;
+
+    /**
+     * short name, e.g. origin/main
+     */
+    "name": string;
+
+    /**
+     * "branch", "remote" or "tag"
+     */
+    "kind": string;
 }
 
 /**

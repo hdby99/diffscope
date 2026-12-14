@@ -5,8 +5,11 @@
 // feature (worktrees, submodules, line-ending settings, filters) and produces
 // exactly the results you'd see in a terminal.
 //
-// Because this app is read-only, the runner refuses any git sub-command that is
-// not on the allowlist below, so nothing in the app can change a repository.
+// Run refuses any git sub-command that is not on the read-only allowlist
+// below. The one thing the app writes is `git fetch`, which has its own
+// function (Fetch) with fixed arguments: it updates the remote-tracking
+// branches (origin/*) and never touches your files, your own branches or the
+// staging area.
 package gitexec
 
 import (
@@ -28,6 +31,10 @@ var readOnly = map[string]bool{
 	"cat-file":  true,
 	"ls-files":  true,
 	"rev-parse": true,
+	// For comparing with another branch.
+	"for-each-ref": true,
+	"merge-base":   true,
+	"diff":         true,
 }
 
 // MaxOutput caps how much output we accept from one command (32 MB).
@@ -48,8 +55,30 @@ func Run(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	if !readOnly[sub] {
 		return nil, fmt.Errorf("git %q is not allowed in a read-only viewer", sub)
 	}
+	for _, a := range args {
+		// `git diff --output=<file>` would write a file, and an external diff
+		// tool could do anything: never allow either.
+		if strings.HasPrefix(a, "--output") || a == "--ext-diff" {
+			return nil, fmt.Errorf("git option %q is not allowed in a read-only viewer", a)
+		}
+	}
+	return run(ctx, dir, 30*time.Second, args)
+}
 
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+// FetchTimeout is how long a fetch may take before it is stopped.
+const FetchTimeout = 2 * time.Minute
+
+// Fetch runs `git fetch` for the current branch's remote (origin by default).
+// It downloads new commits and moves the remote-tracking branches; it never
+// changes the working files, local branches or the index. Git can't ask for
+// a password here, so a remote that needs one fails with git's message.
+func Fetch(ctx context.Context, dir string) error {
+	_, err := run(ctx, dir, FetchTimeout, []string{"fetch", "--quiet", "--no-recurse-submodules"})
+	return err
+}
+
+func run(ctx context.Context, dir string, timeout time.Duration, args []string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	gitPath, err := execpath.Find("git")
@@ -69,6 +98,9 @@ func Run(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	err = cmd.Run()
 	if out.overflow {
 		return nil, ErrTooLarge
+	}
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return nil, ctx.Err()
 	}
 	if err != nil {
 		msg := strings.TrimSpace(stderr.String())

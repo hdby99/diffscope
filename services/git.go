@@ -12,7 +12,6 @@ import (
 
 	"diffscope/internal/gitexec"
 	"diffscope/internal/pathguard"
-	"diffscope/internal/textutil"
 )
 
 // MaxChangesPerGroup caps how many files we list under Staged / Changes.
@@ -149,24 +148,7 @@ func (g *GitService) DiffPair(repoID string, change FileChange, mode string) (*D
 	default:
 		return nil, errors.New("mode must be staged or unstaged")
 	}
-	if errors.Is(err, gitexec.ErrTooLarge) {
-		dp.TooLarge = true
-		return dp, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	if len(left) > MaxFileSize || len(right) > MaxFileSize {
-		dp.TooLarge = true
-		return dp, nil
-	}
-	if textutil.IsBinary(left) || textutil.IsBinary(right) {
-		dp.IsBinary = true
-		return dp, nil
-	}
-	dp.Original, _ = textutil.Decode(left)
-	dp.Modified, _ = textutil.Decode(right)
-	return dp, nil
+	return finishPair(dp, left, right, err)
 }
 
 // blob reads a file's content from git. "HEAD:path" is the last commit,

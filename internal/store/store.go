@@ -52,6 +52,12 @@ type UIState struct {
 	SidebarWidth int        `json:"sidebarWidth"`
 	OpenFiles    []OpenFile `json:"openFiles"`
 	ActiveFile   *FileRef   `json:"activeFile"`
+	// Changes panel: "uncommitted" (default) or "branch", the branch each
+	// repository is compared with (repository folder -> full ref name), and
+	// whether a branch comparison leaves out uncommitted work.
+	ChangesMode          string            `json:"changesMode,omitempty"`
+	CompareBases         map[string]string `json:"compareBases,omitempty"`
+	CompareCommittedOnly bool              `json:"compareCommittedOnly,omitempty"`
 }
 
 // FileRef points at a file: which root folder, and the path inside it.

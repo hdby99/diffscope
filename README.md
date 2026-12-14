@@ -1,6 +1,6 @@
 # Diffscope
 
-A **read-only** desktop code viewer for your local folders. Browse a file tree, read code with syntax highlighting, search across everything, and review your uncommitted git changes side by side. Nothing in the app can modify your files or your repositories.
+A **read-only** desktop code viewer for your local folders. Browse a file tree, read code with syntax highlighting, search across everything, and review your uncommitted changes, or everything your branch changed, side by side. Nothing in the app can change your files, your branches or what you've staged. The one thing it writes to a repository is **Fetch**, which only downloads new commits and updates `origin/*`.
 
 ![Diffscope showing a side-by-side diff of an unstaged change, with the Changes panel listing staged and unstaged files](docs/screenshots/02-diff.png)
 
@@ -30,6 +30,8 @@ Built with **Go** (backend) + **Svelte** (frontend) using **[Wails v3](https://v
 | **Code viewer** | CodeMirror 6, read-only: syntax highlighting for 100+ languages, folding, find in file (<kbd>⌘F</kbd>), go to line (<kbd>⌘G</kbd>). |
 | **Search** | Searches every folder in the workspace, with regex / match case / whole word toggles, include and exclude globs, and a per-folder filter. Uses [ripgrep](https://github.com/BurntSushi/ripgrep) when installed, with a built-in fallback. |
 | **Changes** | Uncommitted changes per repository, split into **Staged** and **Changes** (unstaged). Click a file for a side-by-side diff. |
+| **Branch diff** | Switch the Changes panel to **Branch** to see everything your branch changed since it split off from another branch (`origin/main` by default), like a pull request. Pick any branch or tag to compare with, and choose whether uncommitted work counts. |
+| **Fetch** | The ↓ button in the Changes panel runs `git fetch`, so `origin/main` and the ↑ ↓ ahead/behind counts are current. Your files and local branches aren't touched. |
 | **Quick Open** | <kbd>⌘P</kbd> to jump to any file by typing part of its name. |
 | **Go to definition** | <kbd>⌘</kbd>-click a name, or press <kbd>F12</kbd>, to jump to where it's defined, in any highlighted language. Several matches open a picker. |
 | **Back / forward** | <kbd>⌘[</kbd> and <kbd>⌘]</kbd> (or the ‹ › buttons) step through the files and diffs you've viewed, restoring the cursor and scroll position. |

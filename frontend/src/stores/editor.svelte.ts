@@ -5,6 +5,7 @@
 // Double-clicking, or scrolling in it, keeps it open for good.
 import { FileService, fileKey, type FileChange, type Workspace, type OpenFile } from '../lib/api'
 import { git } from './git.svelte'
+import { compare } from './compare.svelte'
 
 export type Reveal = { line: number; col: number; len: number; n: number }
 
@@ -20,14 +21,30 @@ export type FileTab = {
   cursorAt?: { line: number; col: number; n: number }
 }
 
-export type DiffTab = {
+/**
+ * staged:   last commit ↔ staged copy
+ * unstaged: staged copy ↔ working copy
+ * compare:  where this branch split off from `base` ↔ working copy (or the
+ *           last commit, when `uncommitted` is false)
+ */
+export type DiffMode = 'staged' | 'unstaged' | 'compare'
+
+/** Which comparison a diff shows: its mode, plus the base branch for "compare". */
+export type DiffSpec = { mode: DiffMode; base?: string; uncommitted?: boolean }
+
+export type DiffTab = DiffSpec & {
   kind: 'diff'
   id: string
   repoId: string
   change: FileChange
-  mode: 'staged' | 'unstaged'
   preview: boolean
   scrollTop?: number
+}
+
+/** The tab id of a diff. The same file in different comparisons gets separate tabs. */
+export function diffId(repoId: string, path: string, spec: DiffSpec) {
+  const how = spec.mode === 'compare' ? `compare:${spec.base}:${spec.uncommitted ? 'w' : 'h'}` : spec.mode
+  return `d:${how}:${repoId}:${path}`
 }
 
 export type Tab = FileTab | DiffTab
@@ -39,7 +56,7 @@ export type Tab = FileTab | DiffTab
  */
 export type NavEntry =
   | { kind: 'file'; rootId: string; path: string; line: number; col: number; scrollTop: number }
-  | { kind: 'diff'; repoId: string; change: FileChange; mode: 'staged' | 'unstaged'; scrollTop: number }
+  | ({ kind: 'diff'; repoId: string; change: FileChange; scrollTop: number } & DiffSpec)
 
 const MAX_HISTORY = 100
 
@@ -95,15 +112,16 @@ class EditorStore {
     this.activeId = id
   }
 
-  openDiff(repoId: string, change: FileChange, mode: 'staged' | 'unstaged', _preview = false) {
+  openDiff(repoId: string, change: FileChange, spec: DiffSpec) {
     const preview = false
-    const id = `d:${mode}:${repoId}:${change.path}`
+    const id = diffId(repoId, change.path, spec)
     const existing = this.tabs.find((t) => t.id === id) as DiffTab | undefined
     if (existing) {
       existing.change = change
       if (!preview) existing.preview = false
     } else {
-      this.insert({ kind: 'diff', id, repoId, change, mode, preview })
+      const { mode, base, uncommitted } = spec
+      this.insert({ kind: 'diff', id, repoId, change, mode, base, uncommitted, preview })
     }
     this.activeId = id
   }
@@ -199,13 +217,13 @@ class EditorStore {
       const here = id === this._activeId
       return { kind: 'file', rootId: t.rootId, path: t.path, line: here ? this.cursor.line : 1, col: here ? this.cursor.col : 1, scrollTop: t.scrollTop }
     }
-    return { kind: 'diff', repoId: t.repoId, change: t.change, mode: t.mode, scrollTop: t.scrollTop ?? 0 }
+    return { kind: 'diff', repoId: t.repoId, change: t.change, mode: t.mode, base: t.base, uncommitted: t.uncommitted, scrollTop: t.scrollTop ?? 0 }
   }
 
   private static same(a: NavEntry | undefined, b: NavEntry | undefined) {
     if (!a || !b || a.kind !== b.kind) return false
     if (a.kind === 'file' && b.kind === 'file') return a.rootId === b.rootId && a.path === b.path
-    if (a.kind === 'diff' && b.kind === 'diff') return a.repoId === b.repoId && a.mode === b.mode && a.change.path === b.change.path
+    if (a.kind === 'diff' && b.kind === 'diff') return diffId(a.repoId, a.change.path, a) === diffId(b.repoId, b.change.path, b)
     return false
   }
 
@@ -332,18 +350,25 @@ class EditorStore {
       }
       return true
     }
-    // A diff: the change must still be in git status.
-    const repo = git.repoById(e.repoId)
-    const list = e.mode === 'staged' ? repo?.staged : repo?.unstaged
-    const change = list?.find((c) => c.path === e.change.path)
+    // A diff: the change must still be in git status (or, for a branch
+    // comparison, in the comparison's file list if it's loaded).
+    let change: FileChange | undefined
+    if (e.mode === 'compare') {
+      const c = compare.results[e.repoId]
+      change = c && c.base === e.base && c.uncommitted === !!e.uncommitted ? c.files.find((f) => f.path === e.change.path) : e.change
+    } else {
+      const repo = git.repoById(e.repoId)
+      const list = e.mode === 'staged' ? repo?.staged : repo?.unstaged
+      change = list?.find((c) => c.path === e.change.path)
+    }
     if (!change) return false
     this.navigating = true
     try {
-      this.openDiff(e.repoId, change, e.mode)
+      this.openDiff(e.repoId, change, e)
     } finally {
       this.navigating = false
     }
-    const tab = this.tabs.find((t) => t.id === `d:${e.mode}:${e.repoId}:${change.path}`)
+    const tab = this.tabs.find((t) => t.id === diffId(e.repoId, change.path, e))
     if (tab) tab.scrollTop = e.scrollTop
     return true
   }

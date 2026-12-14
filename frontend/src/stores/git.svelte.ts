@@ -31,6 +31,34 @@ class GitStore {
 
   total = $derived(this.repos.reduce((n, r) => n + (r.staged?.length ?? 0) + (r.unstaged?.length ?? 0), 0))
 
+  /** Repositories with a fetch running, and the last fetch error per repository. */
+  fetching = $state<Record<string, boolean>>({})
+  fetchErrors = $state<Record<string, string>>({})
+
+  /**
+   * Fetch from the repository's remote. The only write the app does: it
+   * updates origin/* and never touches files, local branches or the index.
+   * Resolves with git's error message, or '' on success.
+   */
+  async fetch(repoId: string): Promise<string> {
+    if (this.fetching[repoId]) return ''
+    this.fetching = { ...this.fetching, [repoId]: true }
+    const { [repoId]: _, ...others } = this.fetchErrors
+    try {
+      await GitService.Fetch(repoId)
+      this.fetchErrors = others
+      await this.refresh([repoId]) // ahead/behind changed
+      return ''
+    } catch (e) {
+      const msg = errorText(e)
+      this.fetchErrors = { ...others, [repoId]: msg }
+      return msg
+    } finally {
+      const { [repoId]: _, ...rest } = this.fetching
+      this.fetching = rest
+    }
+  }
+
   repoById(id: string) {
     return this.repos.find((r) => r.repoId === id)
   }
@@ -112,6 +140,7 @@ class GitStore {
   clear() {
     this.generation++
     this.repos = []
+    this.fetchErrors = {}
   }
 }
 

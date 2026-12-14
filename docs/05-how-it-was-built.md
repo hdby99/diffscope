@@ -244,4 +244,4 @@ Two smaller bugs turned up while testing. A `git add` inside a worktree could re
 
 - **Export workspace to a file** (planned as optional).
 - **Remembering which folders were expanded** in the tree between sessions.
-- Diffs between arbitrary commits or branches (only uncommitted and staged changes, as specified).
+- Diffs between two arbitrary commits. Branch diff always compares your current branch (or working copy) with a base you pick.

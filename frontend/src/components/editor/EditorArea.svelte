@@ -14,6 +14,7 @@
   import { basename, dirname } from '../../lib/codemirror'
   import { fileKey } from '../../lib/api'
   import { key, isMac } from '../../lib/keys'
+  import { shortRef } from '../../stores/compare.svelte'
 
   const pathOf = (t: Tab) => (t.kind === 'file' ? t.path : t.change.path)
 
@@ -66,7 +67,7 @@
         tabindex="0"
         style="--wails-draggable: no-drag"
         aria-selected={t.id === editor.activeId}
-        title={t.kind === 'file' ? `${workspace.rootsById.get(t.rootId)?.path ?? ''}/${t.path}` : `${t.change.path} (${t.mode})`}
+        title={t.kind === 'file' ? `${workspace.rootsById.get(t.rootId)?.path ?? ''}/${t.path}` : `${t.change.path} (${t.mode === 'compare' ? 'compared with ' + shortRef(t.base) : t.mode})`}
         onclick={() => (editor.activeId = t.id)}
         ondblclick={() => editor.pin(t.id)}
         onauxclick={(e) => e.button === 1 && editor.close(t.id)}
@@ -75,7 +76,7 @@
         <button class="close" title="Close ({key('W')})" onclick={(e) => { e.stopPropagation(); editor.close(t.id) }}><Icon name="x" size={10} /></button>
         <FileIcon name={pathOf(t)} size={16} />
         <span class="name ellipsis {st ? 'st-' + st : ''}">{basename(pathOf(t))}</span>
-        {#if t.kind === 'diff'}<span class="faint small">{t.mode === 'staged' ? 'Staged' : 'Changes'}</span>{/if}
+        {#if t.kind === 'diff'}<span class="faint small">{t.mode === 'staged' ? 'Staged' : t.mode === 'compare' ? shortRef(t.base) : 'Changes'}</span>{/if}
         {#if hints.get(t.id)}<span class="faint small ellipsis">{hints.get(t.id)}</span>{/if}
       </div>
     {/each}

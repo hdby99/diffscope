@@ -85,6 +85,10 @@ Every change goes through the private `activate` function, which:
 | `Status()` | status of every repository in the workspace |
 | `RepoStatus(repoId)` | status of one repository (used after a `git:changed` event) |
 | `DiffPair(repoId, change, mode)` | the "before" and "after" text for the diff view |
+| `Branches(repoId)` | branches, remote branches and tags, plus a suggested base (`origin/HEAD`, else `origin/main`, `origin/master`, `main`, `master`) |
+| `Compare(repoId, base, includeUncommitted)` | files changed since this branch split off from `base` (`compare.go`) |
+| `CompareDiffPair(repoId, base, change, includeUncommitted)` | the two versions of one file for a branch comparison |
+| `Fetch(repoId)` | `git fetch` from the current branch's remote; the only write the app does |
 
 **Status** runs:
 
@@ -103,6 +107,10 @@ git --literal-pathspecs status --porcelain=v2 -z --branch --untracked-files=all 
 |---|---|---|
 | staged | `git cat-file --filters HEAD:<path>` (last commit) | `git cat-file --filters :<path>` (staged copy) |
 | unstaged | `git cat-file --filters :<path>` (staged copy) | the file on disk |
+
+**Branch comparisons** work like a GitHub pull request. `git merge-base <base> HEAD` finds the commit where the branch split off, and `git diff --name-status -z -M <merge-base> [HEAD]` lists what changed since (without `HEAD`, git compares with the working copy, so uncommitted edits count; `ls-files --others --exclude-standard` adds new untracked files). Commits that landed on the base after the split aren't your changes, so they don't appear. The base must be a full ref name (`refs/…`), so nothing from the UI can be read as a git option. For one file, the left side is `<merge-base>:<old path>` and the right side is the file on disk or `HEAD:<path>`.
+
+**Fetch** runs `git fetch --quiet --no-recurse-submodules` with a 2-minute limit. Git can't ask for a password from inside the app, so a remote that needs one fails with git's own message. The watcher sees the updated refs in `.git` and refreshes git status, so ahead/behind and any branch comparison update by themselves.
 
 `--filters` applies the same conversions git uses when checking files out (such as line endings), so comparing with the file on disk is fair. Added files have an empty left side and deleted files an empty right side. A renamed file reads its left side from the old name. If git can't find a version (for example, a brand-new repository with no commits), that side is empty.
 
@@ -158,7 +166,7 @@ Watches the workspace's folders and emits `fs:changed` / `git:changed`. It has a
 |---|---|
 | [`pathguard`](../internal/pathguard/pathguard.go) | `Resolve(root, rel)` joins a relative path onto a root and refuses anything that escapes it, including through symlinks. Every disk access goes through it. |
 | [`ignore`](../internal/ignore/ignore.go) | `.gitignore` matching. Lazy: a folder's `.gitignore` is read the first time something inside it is checked, then cached. Pattern matching is done by go-git's `gitignore` package. |
-| [`gitexec`](../internal/gitexec/gitexec.go) | Runs `git -C <dir> …` with a 30 s timeout, a 32 MB output cap, `GIT_OPTIONAL_LOCKS=0` (never take git's lock file, since we only read) and `LC_ALL=C` (untranslated output we can parse). **Refuses any sub-command not on the read-only allowlist.** |
+| [`gitexec`](../internal/gitexec/gitexec.go) | Runs `git -C <dir> …` with a 30 s timeout, a 32 MB output cap, `GIT_OPTIONAL_LOCKS=0` (never take git's lock file, since we only read) and `LC_ALL=C` (untranslated output we can parse). **Refuses any sub-command not on the read-only allowlist**, plus `diff --output` and `--ext-diff`. `Fetch` is a separate function with fixed arguments and a 2-minute limit. |
 | [`execpath`](../internal/execpath/execpath.go) | Finds `git` and `rg`. Apps launched from the Finder get a tiny `PATH` without Homebrew, so it also checks `/opt/homebrew/bin` and `/usr/local/bin`. |
 | [`textutil`](../internal/textutil/textutil.go) | Binary detection, UTF-8 / Latin-1 decoding, line-ending detection, cutting text at a line boundary. |
 | [`store`](../internal/store/store.go) | `workspaces.json`: load, debounced save (about 1 s after the last change), atomic write (write a temp file, then rename it over the old one), and a `.bak` backup if the file is corrupt, so the app always starts. |

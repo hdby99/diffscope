@@ -20,6 +20,7 @@
   import { git } from './stores/git.svelte'
   import { search } from './stores/search.svelte'
   import { layout, type SidebarTab } from './stores/layout.svelte'
+  import { compare } from './stores/compare.svelte'
 
   let quickOpenFiles = $state<unknown[] | null>(null)
 
@@ -35,20 +36,26 @@
       // An open unstaged diff shows the file on disk, which may change while
       // its git status stays the same ("M"); reload just those diffs.
       const edited = new Set((ev.changes ?? []).flatMap((ch) => (ch.files ?? []).map((f) => fileKey(ch.rootId, f))))
-      for (const t of editor.tabs) if (t.kind === 'diff' && t.mode === 'unstaged' && edited.has(fileKey(t.change.rootId, t.change.rootPath))) editor.bumpRepo(t.repoId)
+      for (const t of editor.tabs) {
+        const showsDisk = t.kind === 'diff' && (t.mode === 'unstaged' || (t.mode === 'compare' && t.uncommitted))
+        if (showsDisk && edited.has(fileKey(t.change.rootId, t.change.rootPath))) editor.bumpRepo(t.repoId)
+      }
       quickOpenFiles = null // file list may be out of date
     })
     const offGit = on<GitChangedEvent>(Ev.GitChanged, async (ev) => {
       // Reload open diffs only for repositories whose status actually
       // changed, so they don't refetch both file versions on every event.
       const changed = await git.refresh(ev.repoIds ?? [])
-      for (const id of changed) editor.bumpRepo(id)
+      // A branch comparison can change too: an edit, a commit, or a fetch
+      // moving origin/main.
+      const compared = await compare.refresh(ev.repoIds ?? [])
+      for (const id of new Set([...changed, ...compared])) editor.bumpRepo(id)
     })
     // Big repos aren't watched everywhere (see WatcherService), so also refresh
     // git status whenever you come back to the window.
     const onFocus = () => {
       if (!workspace.current) return
-      void git.refresh()
+      void git.refresh().then(() => compare.refresh())
       for (const t of editor.tabs) if (t.kind === 'diff') editor.bumpRepo(t.repoId)
     }
     window.addEventListener('focus', onFocus)
@@ -75,12 +82,13 @@
         layout.sidebarWidth = ws?.ui?.sidebarWidth || 280
         search.reset()
         git.clear()
+        compare.restore(ws?.ui)
       } else {
         const roots = ws?.roots ?? []
         editor.pruneRoots(new Set(roots.map((r) => r.id)), new Set(roots.map((r) => r.repoId).filter(Boolean)))
       }
       quickOpenFiles = null
-      if (ws) void git.refresh()
+      if (ws) void git.refresh().then(() => compare.refresh())
     })
   })
 
@@ -101,7 +109,7 @@
   $effect(() => {
     const ws = workspace.current
     if (!ws) return
-    const ui = { sidebarTab: layout.sidebarTab, sidebarWidth: Math.round(layout.sidebarWidth), ...editor.snapshot() }
+    const ui = { sidebarTab: layout.sidebarTab, sidebarWidth: Math.round(layout.sidebarWidth), ...editor.snapshot(), ...compare.snapshot() }
     const json = JSON.stringify(ui)
     if (json === lastSaved) return
     clearTimeout(saveTimer)
