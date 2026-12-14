@@ -73,11 +73,11 @@
         onauxclick={(e) => e.button === 1 && editor.close(t.id)}
         onkeydown={(e) => e.key === 'Enter' && (editor.activeId = t.id)}
       >
-        <button class="close" title="Close ({key('W')})" onclick={(e) => { e.stopPropagation(); editor.close(t.id) }}><Icon name="x" size={10} /></button>
         <FileIcon name={pathOf(t)} size={16} />
         <span class="name ellipsis {st ? 'st-' + st : ''}">{basename(pathOf(t))}</span>
         {#if t.kind === 'diff'}<span class="faint small">{t.mode === 'staged' ? 'Staged' : t.mode === 'compare' ? shortRef(t.base) : 'Changes'}</span>{/if}
         {#if hints.get(t.id)}<span class="faint small ellipsis">{hints.get(t.id)}</span>{/if}
+        <button class="close" title="Close ({key('W')})" aria-label="Close tab" onclick={(e) => { e.stopPropagation(); editor.close(t.id) }}><Icon name="x" size={10} /></button>
       </div>
     {/each}
   </div>
@@ -104,33 +104,37 @@
 
 <style>
   .area { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; background: var(--bg); }
+  /* Tabs sit on the bar's bottom edge, and the active one joins the editor. */
   .tabs {
-    display: flex; align-items: center; gap: 2px; height: var(--titlebar-h); flex-shrink: 0;
+    display: flex; align-items: flex-end; gap: 2px; height: var(--titlebar-h); flex-shrink: 0;
     padding: 0 8px; overflow-x: auto; overflow-y: hidden;
-    background: var(--bg-chrome); box-shadow: inset 0 -0.5px 0 var(--border-strong);
+    background: var(--bg-chrome); box-shadow: inset 0 -1px 0 var(--border);
   }
   .tabs::-webkit-scrollbar { display: none; }
   /* Back / forward: pinned at the start of the tab bar while tabs scroll. */
-  .nav { position: sticky; left: -8px; z-index: 1; display: flex; gap: 0; flex-shrink: 0; margin-left: -8px; padding: 0 6px 0 8px; background: var(--bg-chrome); align-self: stretch; align-items: center; }
+  .nav {
+    position: sticky; left: -8px; z-index: 1; display: flex; gap: 2px; flex-shrink: 0; align-self: stretch; align-items: center;
+    margin: 0 6px 0 -8px; padding: 0 8px; background: var(--bg-chrome); box-shadow: inset -1px 0 0 var(--border), inset 0 -1px 0 var(--border);
+  }
   .nav .icon-btn:disabled { opacity: 0.3; background: none; }
   .tab {
-    display: flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px 0 6px;
-    min-width: 0; max-width: 240px; flex-shrink: 0; border-radius: 6px; color: var(--text-muted);
+    display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 6px 0 12px;
+    min-width: 0; max-width: 260px; flex-shrink: 0; border-radius: 8px 8px 0 0; color: var(--text-muted);
   }
-  .tab:hover { background: var(--bg-hover); }
+  .tab:hover { background: var(--bg-hover); color: var(--text); }
   .tab.active {
-    background: rgba(255, 255, 255, 0.1); color: var(--text);
-    box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.3), inset 0 0.5px 0 rgba(255, 255, 255, 0.06);
+    background: var(--bg); color: var(--text);
+    box-shadow: inset 0 2px 0 var(--accent), inset 1px 0 0 var(--border), inset -1px 0 0 var(--border);
   }
   .tab.preview .name { font-style: italic; }
   .name { flex-shrink: 0; max-width: 170px; }  /* the file name wins; hints shrink first */
   .kind { display: inline-flex; color: var(--text-muted); }
   .small { font-size: 11px; max-width: 140px; min-width: 0; flex-shrink: 1; }
   .close {
-    width: 16px; height: 16px; border-radius: 4px; flex-shrink: 0;
+    width: 18px; height: 18px; border-radius: 5px; flex-shrink: 0;
     display: inline-flex; align-items: center; justify-content: center; visibility: hidden; color: var(--text-muted);
   }
-  .tab:hover .close { visibility: visible; }
+  .tab:hover .close, .tab.active .close { visibility: visible; }
   .close:hover { background: rgba(255, 255, 255, 0.14); color: var(--text); }
   .content { flex: 1; min-height: 0; }
   .placeholder { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }

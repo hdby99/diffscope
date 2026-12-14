@@ -170,8 +170,8 @@
 <style>
   .diff { display: flex; flex-direction: column; height: 100%; min-height: 0; }
   header {
-    display: flex; align-items: center; gap: 8px; height: 30px; flex-shrink: 0;
-    padding: 0 8px 0 14px; background: var(--bg-chrome); box-shadow: inset 0 -0.5px 0 var(--border-strong);
+    display: flex; align-items: center; gap: 10px; height: 36px; flex-shrink: 0;
+    padding: 0 12px 0 16px; background: var(--bg); box-shadow: inset 0 -1px 0 var(--border);
   }
   .mode { font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: color-mix(in srgb, var(--sys-orange) 18%, transparent); color: var(--sys-orange); }
   .mode.staged { background: color-mix(in srgb, var(--sys-green) 16%, transparent); color: var(--sys-green); }

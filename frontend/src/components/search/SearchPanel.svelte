@@ -92,7 +92,7 @@
   </div>
 
   <div class="body list-focus">
-    <VirtualList items={search.rows} rowHeight={24} label="Search results">
+    <VirtualList items={search.rows} rowHeight={28} label="Search results">
       {#snippet row(r: SearchRow)}
         {#if r.kind === 'root'}
           <div class="root">{workspace.rootsById.get(r.rootId)?.label ?? 'Folder'} <span class="count">{r.count}</span></div>
@@ -118,7 +118,7 @@
 
 <style>
   .panel { display: flex; flex-direction: column; height: 100%; }
-  .panel-head { display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 16px; height: 26px; flex-shrink: 0; }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; padding: 0 10px 0 18px; height: 30px; flex-shrink: 0; }
   .form { display: flex; flex-direction: column; gap: 4px; padding: 0 10px 6px 10px; }
   .query { position: relative; }
   .glass { position: absolute; left: 7px; top: 50%; transform: translateY(-50%); display: inline-flex; color: var(--text-faint); pointer-events: none; }
@@ -134,7 +134,7 @@
   .time { font-size: 11px; }
   .error { color: var(--deleted); }
   .body { flex: 1; min-height: 0; }
-  .root { height: 24px; line-height: 24px; padding: 0 16px; font-size: 11px; font-weight: 600; color: var(--text-muted); display: flex; gap: 6px; }
+  .root { height: 28px; line-height: 28px; padding: 0 16px; font-size: 11px; font-weight: 600; color: var(--text-muted); display: flex; gap: 6px; }
   .row { width: calc(100% - 16px); text-align: left; }
   .chev { display: inline-flex; color: var(--text-faint); width: 11px; }
   .dir { font-size: 11px; flex: 1; min-width: 0; }

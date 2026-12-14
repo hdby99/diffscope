@@ -16,7 +16,7 @@
   import { fileKey } from '../../lib/api'
 
   let list: VirtualList<TreeRow> | undefined = $state()
-  const ROW = 24
+  const ROW = 28
 
   // Scroll to a row when something asks the tree to reveal a file. Each request
   // scrolls once (otherwise expanding any folder later would jump back), and
@@ -158,7 +158,7 @@
   .panel { display: flex; flex-direction: column; height: 100%; }
   .panel-head {
     display: flex; align-items: center; justify-content: space-between;
-    padding: 0 8px 0 16px; height: 26px; flex-shrink: 0;
+    padding: 0 10px 0 18px; height: 30px; flex-shrink: 0;
   }
   .actions { display: flex; gap: 0; }
   .body { flex: 1; min-height: 0; }

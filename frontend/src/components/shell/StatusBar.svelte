@@ -67,7 +67,7 @@
 
 <style>
   .status {
-    display: flex; align-items: center; height: 22px; padding: 0 8px; gap: 2px; flex-shrink: 0;
+    display: flex; align-items: center; height: 26px; padding: 0 10px; gap: 2px; flex-shrink: 0;
     background: var(--bg-chrome); box-shadow: inset 0 0.5px 0 var(--border-strong);
     font-size: 11px; color: var(--text-muted);
   }

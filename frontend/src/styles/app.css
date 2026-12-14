@@ -65,7 +65,7 @@
 
   --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  --row-h: 24px;
+  --row-h: 28px;
   --titlebar-h: 38px;
 
   color-scheme: dark;
@@ -162,11 +162,11 @@ input:focus { box-shadow: var(--focus-ring); border-color: transparent; }
 .row {
   display: flex;
   align-items: center;
-  gap: 5px;
-  height: 22px;
+  gap: 7px;
+  height: 26px;
   margin: 1px 8px;
-  padding: 0 6px;
-  border-radius: 5px;
+  padding: 0 8px;
+  border-radius: 6px;
   white-space: nowrap;
 }
 .row:hover { background: var(--bg-hover); }

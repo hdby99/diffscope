@@ -129,7 +129,7 @@
     </div>
   {:else}
     <div class="body list-focus">
-      <VirtualList items={rows} rowHeight={24} label="Changes">
+      <VirtualList items={rows} rowHeight={28} label="Changes">
         {#snippet row(r: Row)}
           {#if r.kind === 'repo'}
             <div class="repo" title={r.repo.top}>
@@ -183,33 +183,33 @@
 
 <style>
   .panel { display: flex; flex-direction: column; height: 100%; }
-  .panel-head { display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 16px; height: 26px; flex-shrink: 0; }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; padding: 0 10px 0 18px; height: 30px; flex-shrink: 0; }
   .actions { display: flex; }
   .body { flex: 1; min-height: 0; }
-  .modes { display: flex; flex-direction: column; gap: 6px; padding: 2px 10px 6px; flex-shrink: 0; }
+  .modes { display: flex; flex-direction: column; gap: 8px; padding: 2px 10px 8px; flex-shrink: 0; }
   .segmented { display: flex; padding: 2px; gap: 2px; background: rgba(0, 0, 0, 0.22); border-radius: 6px; box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.06); }
-  .seg { flex: 1; height: 20px; border-radius: 4px; font-size: 11px; color: var(--text-muted); }
+  .seg { flex: 1; height: 24px; border-radius: 4px; font-size: 11px; color: var(--text-muted); }
   .seg.on { color: var(--text); background: rgba(255, 255, 255, 0.16); box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.35); }
   .check { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted); padding-left: 2px; }
   .check input { accent-color: var(--accent); margin: 0; }
-  .repo { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px 0 16px; font-weight: 600; color: var(--text); }
+  .repo { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px 0 18px; font-weight: 600; color: var(--text); }
   .repo :global(svg) { color: var(--text-muted); }
   .branch { font-weight: 400; font-size: 11px; margin-left: auto; }
   .row-fetch { width: 20px; height: 20px; visibility: hidden; }
   .repo:hover .row-fetch, .row-fetch.spin { visibility: visible; }
-  .group { display: flex; align-items: center; gap: 4px; width: calc(100% - 16px); height: 24px; margin: 0 8px; padding: 0 6px; font-size: 11px; font-weight: 600; color: var(--text-muted); }
+  .group { display: flex; align-items: center; gap: 6px; width: calc(100% - 16px); height: 28px; margin: 0 8px; padding: 0 6px; font-size: 11px; font-weight: 600; color: var(--text-muted); }
   .group :global(svg) { color: var(--text-faint); }
   .count { margin-left: auto; font-size: 11px; color: var(--text-faint); font-weight: 400; }
-  .base { display: flex; align-items: center; gap: 4px; height: 24px; padding: 0 14px; font-size: 11px; }
+  .base { display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 16px; font-size: 11px; }
   .pick { display: inline-flex; align-items: center; gap: 3px; min-width: 0; padding: 1px 6px; border-radius: 4px; font-weight: 600; color: var(--text); }
   .pick:hover { background: var(--bg-hover); }
   .pick :global(svg) { color: var(--text-faint); flex-shrink: 0; }
-  .file { padding-left: 18px; }
+  .file { padding-left: 20px; }
   .name { flex-shrink: 1; max-width: 60%; }
   .name.deleted { text-decoration: line-through; }
   .dir { flex: 1; font-size: 11px; min-width: 0; }
   .letter { font-weight: 700; font-size: 10px; width: 14px; text-align: center; }
-  .note { height: 24px; line-height: 24px; padding: 0 30px; font-style: italic; }
+  .note { height: 28px; line-height: 28px; padding: 0 30px; font-style: italic; }
   .note.error { color: var(--deleted); font-style: normal; }
   .footer { padding: 6px 16px; font-size: 11px; }
   .spin :global(svg) { animation: spin 0.8s linear infinite; }
