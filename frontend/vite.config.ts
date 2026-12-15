@@ -10,6 +10,8 @@ export default defineConfig({
     strictPort: true,
   },
   plugins: [svelte(), wails("./bindings")],
+  // The indexing worker loads grammars on demand, which needs ES modules.
+  worker: { format: "es" },
   // A desktop app loads its JS from disk, so a large bundle is fine.
   build: { chunkSizeWarningLimit: 1500 },
 });

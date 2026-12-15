@@ -10,7 +10,9 @@ frontend/src/
 ├── lib/
 │   ├── api.ts              the ONLY place that imports the generated bindings
 │   ├── codemirror.ts       shared CodeMirror setup + language loading
+│   ├── languages.ts        which language a file is, and loading its grammar
 │   └── keys.ts             ⌘ vs Ctrl helpers
+├── workers/                indexer.ts reads and parses files for the symbol index, off the UI thread
 ├── stores/                 app state (see below)
 └── components/
     ├── VirtualList.svelte  draws only visible rows
@@ -50,7 +52,7 @@ Markup uses `{#if}`, `{#each items as item (item.id)}` and `{expression}`. Snipp
 | `layout.svelte.ts` | sidebar tab and width, which overlays are open | nothing (UI only) |
 | `tree.svelte.ts` | loaded folders, expanded folders, selection, `rows` (flattened visible tree) | `FileService.ListDir`, `WatcherService.ExpandDir` |
 | `editor.svelte.ts` | tabs (file or diff), active tab, cursor, reload counters, and back/forward history (up to 100 location-only entries) | `FileService.ListDir` (to skip deleted files when going back) and the git store |
-| `symbols.svelte.ts` | workspace symbol index for go-to-definition, built in the background | `FileService.ReadFile` |
+| `symbols.svelte.ts` | workspace symbol index for go-to-definition; the files are read and parsed in a web worker that shuts down when idle | `FileService.ListAllFiles`; the worker calls `ReadFile` |
 | `nav.svelte.ts` | go-to-definition picker and status-bar notices (jumps are recorded in the editor's ⌘[ / ⌘] history via `editor.jumpTo`) | the editor store |
 | `git.svelte.ts` | status per repository; derived maps of file → status letter and folders with changes | `GitService` |
 | `search.svelte.ts` | query and toggles, streamed matches, grouped `rows` | `SearchService` + `search:*` events |
