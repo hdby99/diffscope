@@ -38,10 +38,14 @@ type FileChange struct {
 
 // RepoStatus is the Changes panel content for one repository.
 type RepoStatus struct {
-	RepoID    string       `json:"repoId"`
-	Name      string       `json:"name"`
-	RootIDs   []string     `json:"rootIds"` // workspace roots this repo's files appear under
-	Top       string       `json:"top"`
+	RepoID  string   `json:"repoId"`
+	Name    string   `json:"name"`
+	RootIDs []string `json:"rootIds"` // workspace roots this repo's files appear under
+	Top     string   `json:"top"`
+	// CommonDir is the git folder shared by every worktree of the
+	// repository: two checkouts with the same CommonDir are worktrees of one
+	// repository.
+	CommonDir string       `json:"commonDir"`
 	Branch    string       `json:"branch"`
 	Ahead     int          `json:"ahead"`
 	Behind    int          `json:"behind"`
@@ -82,7 +86,7 @@ func (g *GitService) RepoStatus(repoID string) (RepoStatus, error) {
 }
 
 func (g *GitService) repoStatus(repo *Repo) RepoStatus {
-	rs := RepoStatus{RepoID: repo.ID, Name: repo.Name, Top: repo.Top, RootIDs: append([]string{}, repo.RootIDs...)}
+	rs := RepoStatus{RepoID: repo.ID, Name: repo.Name, Top: repo.Top, CommonDir: repo.CommonDir, RootIDs: append([]string{}, repo.RootIDs...)}
 	// --porcelain=v2 is git's stable, machine-readable format. -z separates
 	// entries with NUL bytes so file names with spaces/newlines are safe.
 	args := []string{"--literal-pathspecs", "status", "--porcelain=v2", "-z", "--branch", "--untracked-files=all"}

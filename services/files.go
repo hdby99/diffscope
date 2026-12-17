@@ -168,6 +168,41 @@ func (f *FileService) ListAllFiles() ([]FileRef, error) {
 	return out, nil
 }
 
+// ListProjectFiles returns the non-ignored files in one folder of a root (""
+// for the whole root), as paths relative to the root. The symbol index uses
+// it to index one project, such as one worktree, at a time. Inside a git
+// checkout git lists them (fast); otherwise the folder is walked.
+func (f *FileService) ListProjectFiles(rootID, dir string) ([]string, error) {
+	root, ok := f.state.Root(rootID)
+	if !ok {
+		return nil, errors.New("unknown folder")
+	}
+	dir = strings.Trim(dir, "/")
+	abs, err := pathguard.Resolve(root.Path, dir)
+	if err != nil {
+		return nil, err
+	}
+	prefix := ""
+	if dir != "" {
+		prefix = dir + "/"
+	}
+	out, err := gitexec.Run(context.Background(), abs,
+		"ls-files", "-z", "-c", "-o", "--exclude-standard", "--deduplicate")
+	if err == nil {
+		var paths []string
+		for _, p := range strings.Split(string(out), "\x00") {
+			if p != "" {
+				paths = append(paths, prefix+p)
+				if len(paths) >= MaxQuickOpenFiles {
+					break
+				}
+			}
+		}
+		return paths, nil
+	}
+	return f.walk(root, abs), nil
+}
+
 func (f *FileService) listRoot(root Root) ([]string, error) {
 	if root.RepoID != "" {
 		// -c: tracked files, -o: untracked files, --exclude-standard: honour
@@ -184,9 +219,15 @@ func (f *FileService) listRoot(root Root) ([]string, error) {
 			return paths, nil
 		}
 	}
+	return f.walk(root, root.Path), nil
+}
+
+// walk lists the non-ignored files under abs (a folder inside root), as paths
+// relative to the root.
+func (f *FileService) walk(root Root, abs string) []string {
 	m := f.state.Matcher(root.ID)
 	var paths []string
-	err := filepath.WalkDir(root.Path, func(p string, d fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(abs, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil // unreadable folder: skip it, keep going
 		}
@@ -208,5 +249,5 @@ func (f *FileService) listRoot(root Root) ([]string, error) {
 		}
 		return nil
 	})
-	return paths, err
+	return paths
 }

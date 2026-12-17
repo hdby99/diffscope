@@ -31,6 +31,16 @@ export function ListDir(rootID: string, rel: string, includeIgnored: boolean): $
 }
 
 /**
+ * ListProjectFiles returns the non-ignored files in one folder of a root (""
+ * for the whole root), as paths relative to the root. The symbol index uses
+ * it to index one project, such as one worktree, at a time. Inside a git
+ * checkout git lists them (fast); otherwise the folder is walked.
+ */
+export function ListProjectFiles(rootID: string, dir: string): $CancellablePromise<string[] | null> {
+    return $Call.ByID(4181469802, rootID, dir);
+}
+
+/**
  * ReadFile reads a file for the viewer.
  */
 export function ReadFile(rootID: string, rel: string): $CancellablePromise<$models.FileContent | null> {

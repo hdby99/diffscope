@@ -7,8 +7,11 @@
 //   3. the workspace symbol index (stores/symbols.svelte.ts),
 //   4. a text search for definition-like lines (SearchService.FindDefinitions)
 //      as a fallback for languages or files the index doesn't cover.
-// Steps 3 and 4 prefer the checkout the file is in, so a workspace holding
-// several worktrees of one repository doesn't offer every copy.
+// Steps 3 and 4 work in the project the file is in (its checkout, see
+// lib/projects.ts) and never take a definition from a sibling worktree, so a
+// workspace holding several worktrees of one repository doesn't offer every
+// copy. Step 2 covers JavaScript/TypeScript (lib/modules.ts) and Python
+// (lib/python.ts).
 // One result jumps straight there; several open a picker.
 import { EditorView, keymap } from '@codemirror/view'
 import { Prec, type Extension } from '@codemirror/state'
@@ -20,8 +23,8 @@ import { followImport } from './modules'
 import { mod } from './keys'
 import { symbols } from '../stores/symbols.svelte'
 import { nav, type Candidate, type Location } from '../stores/nav.svelte'
-import { workspace } from '../stores/workspace.svelte'
-import { git } from '../stores/git.svelte'
+import { projectOf, siblingWorktrees } from './projects'
+import { followPython, isPython, readPythonImports } from './python'
 
 type Here = { rootId: string; path: string }
 
@@ -45,8 +48,10 @@ export async function goToDefinitionAt(view: EditorView, pos: number, here: Here
 
   // 1. Same file.
   const tree = ensureSyntaxTree(state, state.doc.length, 300) ?? syntaxTree(state)
-  const imports = readImports(tree, state.doc)
-  const imported = imports.some((b) => b.local === name)
+  const py = isPython(here.path)
+  const imports = py ? [] : readImports(tree, state.doc)
+  const pyImports = py ? readPythonImports(tree, state.doc) : []
+  const imported = imports.some((b) => b.local === name) || pyImports.some((b) => b.local === name)
   const local = extractSymbols(tree, state.doc, here.rootId, here.path, { scopes: true })
     // `const { format: fmt } = require(…)` defines fmt as far as the grammar
     // goes, but it's an import: step 2 follows it.
@@ -59,7 +64,10 @@ export async function goToDefinitionAt(view: EditorView, pos: number, here: Here
     : local
         .filter((s) => s.kind !== 'property' && s.kind !== 'method' && (!s.scope || (s.scope[0] <= word.from && word.from <= s.scope[1])))
         // Innermost scope first, then the closest definition above the click.
-        .sort((a, b) => b.scope![0] - a.scope![0] || Number(b.line <= from.line) - Number(a.line <= from.line) || Math.abs(a.line - from.line) - Math.abs(b.line - from.line))
+        // In Python every assignment "defines" the name; the first one in the
+        // scope is where it's introduced.
+        .sort((a, b) => b.scope![0] - a.scope![0] || Number(b.line <= from.line) - Number(a.line <= from.line) ||
+          (py ? a.line - b.line : Math.abs(a.line - from.line) - Math.abs(b.line - from.line)))
   if (inFile.length) return show(name, [toCandidate(inFile[0])], from)
 
   // 2. Imported: follow the import to the file it comes from, rather than
@@ -76,9 +84,30 @@ export async function goToDefinitionAt(view: EditorView, pos: number, here: Here
     if (place && !isHere(place)) return show(name, [place], from)
     if (!place) return nav.say(`“${name}” comes from “${binding.from}”, which isn't in this workspace`)
   }
+  const project = projectOf(here.rootId, here.path)
+  // Python: `from m import X`, `import a.b as c` then `c.X`, relative imports.
+  // A module outside the project (django, the standard library) falls through
+  // to the index and text search, and is only mentioned if they find nothing.
+  let external = ''
+  if (py) {
+    const before = state.sliceDoc(Math.max(0, word.from - 200), word.from)
+    const chain = member ? (/((?:[A-Za-z_]\w*\s*\.\s*)+)$/.exec(before)?.[1] ?? '').split('.').map((s) => s.trim()).filter(Boolean) : []
+    const found = await followPython(pyImports, name, chain, word.from, here, project.dir)
+    if (found && 'place' in found && !isHere(found.place)) return show(name, [found.place], from)
+    if (found && 'external' in found) external = found.external
+  }
 
-  // 3. Workspace index, preferring the project (checkout) you're in.
-  const indexed = sameProject(symbols.lookup(name).filter((s) => !isHere(s)), here)
+  // 3. The index of this project. Other indexed projects only count when
+  //    they're unrelated repositories and this one is fully indexed: a sibling
+  //    worktree holds a copy of the same code, and a project still indexing
+  //    may simply not have reached the file yet.
+  const index = await symbols.ensure(here.rootId, here.path)
+  let hits = index ? index.lookup(name) : []
+  if (!hits.length && index?.status === 'ready') {
+    hits = symbols.others(project.key).filter((o) => !siblingWorktrees(project, o.project)).flatMap((o) => o.lookup(name))
+  }
+  const indexed = hits
+    .filter((s) => !isHere(s))
     .sort((a, b) =>
       (member ? Number(!isMember(a)) - Number(!isMember(b)) : 0) ||
       kindRank[a.kind] - kindRank[b.kind] ||
@@ -92,47 +121,17 @@ export async function goToDefinitionAt(view: EditorView, pos: number, here: Here
     return show(name, best.map(toCandidate), from)
   }
 
-  // 4. Text search fallback: the server looks in this project first.
+  // 4. Text search fallback: the server looks in this project first. Matches
+  //    in a sibling worktree are dropped, as in step 3.
   nav.say(`Searching for ${name}…`)
-  const found = ((await SearchService.FindDefinitions(name, here.rootId, projectDir(here)).catch(() => [])) ?? [])
+  const found = ((await SearchService.FindDefinitions(name, here.rootId, project.dir).catch(() => [])) ?? [])
     .map((m) => ({ rootId: m.rootId, path: m.path, line: m.line, col: m.col, len: m.len, kind: 'match', preview: m.preview.trim() }))
-    .filter((c) => !isHere(c))
+    .filter((c) => !isHere(c) && !siblingWorktrees(project, projectOf(c.rootId, c.path)))
   nav.notice = ''
+  if (found.length) return show(name, found, from)
+  if (external) return nav.say(`“${name}” comes from “${external}”, which isn't in this workspace`)
+  if (index?.status === 'indexing') return nav.say(`Indexing… no definition of “${name}” found yet`)
   show(name, found, from)
-}
-
-/**
- * The project a file belongs to: the git checkout it's in (each worktree is a
- * checkout of its own), else its workspace folder. Returned as an absolute
- * folder path.
- */
-function projectOf(rootId: string, path: string): string {
-  const root = workspace.rootsById.get(rootId)
-  if (!root) return rootId
-  const file = `${root.path}/${path}`
-  let best = ''
-  for (const r of git.repos) {
-    if (r.top && r.top.length > best.length && file.startsWith(r.top + '/')) best = r.top
-  }
-  // A repository around the workspace folder still counts as that folder.
-  return best.length > root.path.length ? best : root.path
-}
-
-/** The project's folder relative to its workspace folder ("" for all of it). */
-function projectDir(here: Here): string {
-  const root = workspace.rootsById.get(here.rootId)
-  const project = projectOf(here.rootId, here.path)
-  return root && project.startsWith(root.path + '/') ? project.slice(root.path.length + 1) : ''
-}
-
-/** The matches in the same project as here, or all of them if it has none.
- *  Two worktrees of a repository hold the same code, so without this every
- *  lookup would offer both. */
-function sameProject<T extends { rootId: string; path: string }>(items: T[], here: Here): T[] {
-  if (items.length < 2) return items
-  const mine = projectOf(here.rootId, here.path)
-  const same = items.filter((s) => projectOf(s.rootId, s.path) === mine)
-  return same.length ? same : items
 }
 
 function show(name: string, items: Candidate[], from: Location) {

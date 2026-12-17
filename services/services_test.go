@@ -494,3 +494,62 @@ func TestFindDefinitionsPrefersOwnCheckout(t *testing.T) {
 		t.Errorf("should fall back to the rest of the workspace: %s", got)
 	}
 }
+
+// Python module-level assignments are found by the text search, but not
+// indented ones, keyword arguments or comparisons, and not in other languages.
+func TestFindDefinitionsPythonAssignments(t *testing.T) {
+	dir, _ := filepath.EvalSymlinks(t.TempDir())
+	writeFile(t, filepath.Join(dir, "settings.py"), "MAX_RETRIES = 3\nTIMEOUT: int = 30\nif MAX_RETRIES == 3:\n    MAX_RETRIES = 4\nconnect(MAX_RETRIES=5)\nPLATFORM = {\n}\n")
+	writeFile(t, filepath.Join(dir, "app.js"), "MAX_RETRIES = 3\n")
+	ws, state := newServices(t, &recorder{})
+	if _, err := ws.Create([]string{dir}); err != nil {
+		t.Fatal(err)
+	}
+	s := NewSearchService(state, (&recorder{}).emit)
+	for name, want := range map[string]string{"MAX_RETRIES": "settings.py:1", "TIMEOUT": "settings.py:2", "PLATFORM": "settings.py:6"} {
+		got, err := s.FindDefinitions(name, "", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var locs []string
+		for _, m := range got {
+			locs = append(locs, m.Path+":"+itoa(m.Line))
+		}
+		if strings.Join(locs, ",") != want {
+			t.Errorf("FindDefinitions(%q) = %v, want %v", name, locs, want)
+		}
+	}
+}
+
+// ListProjectFiles lists one folder of a root: a git checkout through git,
+// a plain folder by walking it.
+func TestListProjectFiles(t *testing.T) {
+	dir, _ := filepath.EvalSymlinks(t.TempDir())
+	writeFile(t, filepath.Join(dir, "plain", "a.py"), "")
+	writeFile(t, filepath.Join(dir, "plain", "sub", "b.py"), "")
+	repo := filepath.Join(dir, "wt")
+	writeFile(t, filepath.Join(repo, "c.py"), "")
+	writeFile(t, filepath.Join(repo, "ignored.log"), "")
+	writeFile(t, filepath.Join(repo, ".gitignore"), "*.log\n")
+	git(t, repo, "init", "-q", "-b", "main")
+	ws, state := newServices(t, &recorder{})
+	w, err := ws.Create([]string{dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := NewFileService(state)
+	root := w.Roots[0].ID
+	for in, want := range map[string]string{"plain": "plain/a.py,plain/sub/b.py", "wt": "wt/.gitignore,wt/c.py"} {
+		got, err := f.ListProjectFiles(root, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sort.Strings(got)
+		if strings.Join(got, ",") != want {
+			t.Errorf("ListProjectFiles(%q) = %v, want %v", in, got, want)
+		}
+	}
+	if _, err := f.ListProjectFiles(root, "../outside"); err == nil {
+		t.Error("a folder outside the root must be refused")
+	}
+}

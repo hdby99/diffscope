@@ -77,7 +77,7 @@
       const switched = ws?.id !== lastId
       lastId = ws?.id
       tree.setRoots(ws?.roots ?? [], switched)
-      if (ws) void symbols.rebuild() // re-index definitions for the new set of folders
+      if (ws) void symbols.opened() // re-index definitions for the new set of folders
       else symbols.clear()
       if (switched) {
         editor.restore(ws)
@@ -100,6 +100,8 @@
     void editor.activeId
     untrack(() => {
       const t = editor.active
+      // Index the project this file is in (if it isn't yet) and show its status.
+      if (t?.kind === 'file') void symbols.ensure(t.rootId, t.path)
       if (t?.kind === 'file') void tree.reveal(t.rootId, t.path)
       else if (t?.kind === 'diff' && t.change.rootId && t.change.status !== 'D') void tree.reveal(t.change.rootId, t.change.rootPath)
     })

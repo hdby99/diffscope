@@ -64,7 +64,7 @@ export function extractSymbols(tree: Tree, doc: Text, rootId: string, path: stri
       // `import { x } from 'y'` "defines" x as far as the grammar is
       // concerned, but for go-to-definition we want the real thing.
       if (/Import/i.test(n.type.name)) return
-      if (LOCAL.test(n.type.name)) top = false
+      if (isLocal(n)) top = false
     }
     const line = doc.lineAt(from)
     const sym: Sym = {
@@ -91,9 +91,30 @@ export function extractSymbols(tree: Tree, doc: Text, rootId: string, path: stri
   // Definitions the grammars don't label as such:
   //  - JavaScript functions assigned to objects: `exports.render = function…`,
   //    `Foo.prototype.save = () => …`;
-  //  - Go methods: `func (r *Repo) Save()`.
+  //  - Go methods: `func (r *Repo) Save()`;
+  //  - Python assignments (`NAME = …`, `NAME: T = …`, `A, B = …`) and
+  //    function parameters. The Python grammar only labels def and class.
   tree.iterate({
     enter(n) {
+      if (n.type.name === 'AssignStatement') {
+        // The targets are the names before the last `=`: in `a = b = 1` both
+        // a and b, in `x = y` only x. `obj.attr = …` has no plain name.
+        const kids: SyntaxNode[] = []
+        for (let c = n.node.firstChild; c; c = c.nextSibling) kids.push(c)
+        let last = -1
+        kids.forEach((c, i) => { if (c.type.name === 'AssignOp' && doc.sliceString(c.from, c.to) === '=') last = i })
+        for (let i = 0; i < last; i++) {
+          if (kids[i].type.name === 'VariableName') add(kids[i].from, kids[i].to, kids[i], 'variable')
+        }
+        return
+      }
+      if (n.type.name === 'ParamList' && n.node.parent?.type.name === 'FunctionDefinition') {
+        // Python parameters: names not followed by `=` default values' insides.
+        for (let c = n.node.firstChild; c; c = c.nextSibling) {
+          if (c.type.name === 'VariableName' && c.prevSibling?.type.name !== 'AssignOp') add(c.from, c.to, c, 'variable')
+        }
+        return false
+      }
       if (n.type.name === 'MethodDecl') {
         const name = n.node.getChild('FieldName')
         if (name) add(name.from, name.to, name, 'method')
@@ -127,6 +148,14 @@ function refine(node: SyntaxNode, kind: SymbolKind): SymbolKind {
 
 /** The code that can see a definition: for a parameter, its function; else
  *  the innermost block or function around its declaration, or the file. */
+/** Does a node hold local definitions? Python calls every indented block
+ *  Body, but only a function's or class's body is a scope of its own: names
+ *  assigned under a module-level `if` or `try` are still module-level. */
+function isLocal(n: SyntaxNode): boolean {
+  if (!LOCAL.test(n.type.name)) return false
+  return n.type.name !== 'Body' || /^(Function|Class)Definition$/.test(n.parent?.type.name ?? '')
+}
+
 function scopeOf(node: SyntaxNode, end: number): [number, number] {
   const decl = node.parent
   if (decl && PARAMS.test(decl.type.name)) {
@@ -136,7 +165,7 @@ function scopeOf(node: SyntaxNode, end: number): [number, number] {
   }
   // Start above the declaration, so `function f() {}` isn't scoped to itself.
   for (let n = decl?.parent ?? null; n; n = n.parent) {
-    if (LOCAL.test(n.type.name) && !PARAMS.test(n.type.name)) return [n.from, n.to]
+    if (isLocal(n) && !PARAMS.test(n.type.name)) return [n.from, n.to]
   }
   return [0, end]
 }

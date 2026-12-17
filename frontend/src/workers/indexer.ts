@@ -22,8 +22,9 @@ let next = 0
 let active = 0
 let results: FileSymbols[] = []
 
-export function enqueue(files: FileJob[]) {
-  for (const f of files) queue.push(f)
+export function enqueue(files: FileJob[], front = false) {
+  if (front) queue.splice(next, 0, ...files)
+  else for (const f of files) queue.push(f)
   // run() claims its first job before it first awaits, so this stops in time.
   while (active < CONCURRENCY && next < queue.length) void run()
 }

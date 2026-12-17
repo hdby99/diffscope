@@ -42,6 +42,15 @@ func definitionPattern(name string) string {
 	return strings.Join(parts, "|")
 }
 
+// pythonAssignmentPattern matches a module-level assignment of name in Python:
+// `NAME = value` or `NAME: Type = value` at the very start of a line. Being
+// anchored there leaves out indented (local) assignments and keyword
+// arguments, and `[^=]` after the `=` leaves out comparisons (`NAME == x`).
+// It only runs on .py files, so other languages' results don't change.
+func pythonAssignmentPattern(name string) string {
+	return `^` + regexp.QuoteMeta(name) + `\s*(?::[^=\n]*)?=(?:[^=]|$)`
+}
+
 // FindDefinitions searches for places that look like the definition of name.
 // It looks in the project of the file the lookup started from first: dir (a
 // folder relative to root rootID, "" for the whole root), so a checkout's own
@@ -52,20 +61,52 @@ func (s *SearchService) FindDefinitions(name, rootID, dir string) ([]Match, erro
 	if !identRe.MatchString(name) {
 		return nil, errors.New("not an identifier")
 	}
-	q := Query{Text: definitionPattern(name), Regex: true, CaseSensitive: true}
 	if rootID != "" {
-		near := q
-		near.Roots = []string{rootID}
 		// A folder whose name has glob characters is searched as the whole
 		// root: the two search engines read those characters differently.
-		if dir = strings.Trim(dir, "/"); dir != "" && !strings.ContainsAny(dir, "*?[]{}\\") {
-			near.Include = []string{dir + "/**"}
+		if dir = strings.Trim(dir, "/"); strings.ContainsAny(dir, "*?[]{}\\") {
+			dir = ""
 		}
-		if found := s.findDefinitions(name, near); len(found) > 0 {
+		if found := s.searchDefinitions(name, []string{rootID}, dir); len(found) > 0 {
 			return found, nil
 		}
 	}
-	return s.findDefinitions(name, q), nil
+	return s.searchDefinitions(name, nil, ""), nil
+}
+
+// searchDefinitions runs the general pattern, plus the Python assignment
+// pattern on Python files, in the given roots (all if none) and folder.
+func (s *SearchService) searchDefinitions(name string, roots []string, dir string) []Match {
+	prefix := ""
+	if dir != "" {
+		prefix = dir + "/"
+	}
+	q := Query{Text: definitionPattern(name), Regex: true, CaseSensitive: true, Roots: roots}
+	py := Query{Text: pythonAssignmentPattern(name), Regex: true, CaseSensitive: true, Roots: roots,
+		Include: []string{prefix + "**/*.py", prefix + "**/*.pyi"}}
+	if dir != "" {
+		q.Include = []string{dir + "/**"}
+	}
+	all := append(s.findDefinitions(name, q), s.findDefinitions(name, py)...)
+	seen := map[string]bool{}
+	var out []Match
+	for _, m := range all {
+		key := m.RootID + ":" + m.Path + ":" + itoa(m.Line)
+		if !seen[key] {
+			seen[key] = true
+			out = append(out, m)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Path != out[j].Path {
+			return out[i].Path < out[j].Path
+		}
+		return out[i].Line < out[j].Line
+	})
+	if len(out) > MaxDefinitionResults {
+		out = out[:MaxDefinitionResults]
+	}
+	return out
 }
 
 func (s *SearchService) findDefinitions(name string, q Query) []Match {

@@ -9,7 +9,7 @@ const indexer = import('./indexer')
 
 self.onmessage = (e: MessageEvent<IndexRequest>) =>
   indexer.then(
-    (m) => m.enqueue(e.data.files),
+    (m) => m.enqueue(e.data.files, e.data.front),
     // Rethrow outside the promise so the main thread's onerror hears of it.
     (err) => setTimeout(() => { throw err }),
   )

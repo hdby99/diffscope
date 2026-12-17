@@ -13,8 +13,8 @@ import { describeLanguage, loadLanguage } from './languages'
 import { extractSymbols, kindRank, type Sym } from './symbols'
 
 export type Place = { rootId: string; path: string; line: number; col: number; len: number; kind: string; preview: string }
-type Where = { rootId: string; path: string }
-type Parsed = { tree: Tree; doc: Text }
+export type Where = { rootId: string; path: string }
+export type Parsed = { tree: Tree; doc: Text }
 
 const EXTS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts', '.svelte', '.vue', '.json']
 const MAX_HOPS = 6
@@ -100,10 +100,23 @@ async function pathConfig(rootId: string, file: string): Promise<PathConfig | nu
 
 const parsedCache = new Map<string, Parsed | null>()
 
-/** The file at a path, or null if it isn't a readable file. */
-const read = (rootId: string, path: string) => FileService.ReadFile(rootId, path).catch(() => null)
+// Resolving a module tries many paths that don't exist, and following
+// re-exports reads the same files again; a lookup reuses what it just read.
+const reads = new Map<string, { at: number; file: Promise<FileContent | null> }>()
+const READ_TTL = 5_000
 
-async function parse(fc: FileContent): Promise<Parsed | null> {
+/** The file at a path, or null if it isn't a readable file. */
+export function read(rootId: string, path: string): Promise<FileContent | null> {
+  const key = `${rootId}:${path}`
+  const hit = reads.get(key)
+  if (hit && Date.now() - hit.at < READ_TTL) return hit.file
+  const file = FileService.ReadFile(rootId, path).catch(() => null)
+  if (reads.size > 500) reads.clear()
+  reads.set(key, { at: Date.now(), file })
+  return file
+}
+
+export async function parse(fc: FileContent): Promise<Parsed | null> {
   const key = `${fc.rootId}:${fc.path}:${fc.modUnixNano}`
   if (parsedCache.has(key)) return parsedCache.get(key) ?? null
   let out: Parsed | null = null
@@ -172,7 +185,7 @@ async function resolveFile(spec: string, from: Where): Promise<FileContent | nul
 
 // --- finding the name in a file -----------------------------------------
 
-function placeOf(s: Sym): Place {
+export function placeOf(s: Sym): Place {
   return { rootId: s.rootId, path: s.path, line: s.line, col: s.col, len: s.name.length, kind: s.kind, preview: s.preview }
 }
 
@@ -181,7 +194,7 @@ function placeAt(parsed: Parsed, fc: FileContent, pos: number, len: number, kind
   return { rootId: fc.rootId, path: fc.path, line: line.number, col: pos - line.from, len, kind, preview: line.text.trim().slice(0, 160) }
 }
 
-const top = (fc: FileContent, kind = 'module'): Place => ({ rootId: fc.rootId, path: fc.path, line: 1, col: 0, len: 0, kind, preview: fc.path })
+export const top = (fc: FileContent, kind = 'module'): Place => ({ rootId: fc.rootId, path: fc.path, line: 1, col: 0, len: 0, kind, preview: fc.path })
 
 /** The best top-level definition of name in a parsed file. */
 function definitionIn(parsed: Parsed, fc: FileContent, name: string): Place | null {

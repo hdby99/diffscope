@@ -224,6 +224,13 @@ export interface RepoStatus {
      */
     "rootIds": string[] | null;
     "top": string;
+
+    /**
+     * CommonDir is the git folder shared by every worktree of the
+     * repository: two checkouts with the same CommonDir are worktrees of one
+     * repository.
+     */
+    "commonDir": string;
     "branch": string;
     "ahead": number;
     "behind": number;

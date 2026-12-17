@@ -5,6 +5,8 @@ class GitStore {
   repos = $state.raw<RepoStatus[]>([])
   loading = $state(false)
   error = $state('')
+  /** The repositories have been listed at least once for this workspace. */
+  loaded = false
 
   /** "rootId:path" -> status letter, used to colour files in the tree and tabs. */
   fileStatus = $derived.by(() => {
@@ -115,6 +117,7 @@ class GitStore {
       }
       if (gen !== this.generation) return [] // workspace switched meanwhile
       this.error = ''
+      this.loaded = true
 
       // Compare with what we have; keep unchanged objects so nothing that
       // depends on them re-renders, and skip the update entirely if nothing changed.
@@ -139,6 +142,7 @@ class GitStore {
 
   clear() {
     this.generation++
+    this.loaded = false
     this.repos = []
     this.fetchErrors = {}
   }
