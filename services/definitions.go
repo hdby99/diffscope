@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -35,19 +36,39 @@ func definitionPattern(name string) string {
 		`\b` + n + `\s*(?::\s*[^=;]+)?\s*=\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*(?::\s*[^=]+)?=>|[A-Za-z_$][\w$]*\s*=>)`,
 		// class members and methods: [modifiers] name(...) {   /   name(...): T {
 		`^\s*` + mods + n + `\s*(?:<[^>]*>)?\s*\([^)]*\)\s*(?::\s*[^{;]+)?\{`,
+		// object members: name: function (...) / name: async (...) =>
+		`\b` + n + `\s*:\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*=>)`,
 	}
 	return strings.Join(parts, "|")
 }
 
-// FindDefinitions searches every folder in the workspace for places that look
-// like the definition of name. It waits for the search to finish (at most a
-// few seconds) and returns up to MaxDefinitionResults matches.
-func (s *SearchService) FindDefinitions(name string) ([]Match, error) {
+// FindDefinitions searches for places that look like the definition of name.
+// It looks in the project of the file the lookup started from first: dir (a
+// folder relative to root rootID, "" for the whole root), so a checkout's own
+// definitions win over the same code in another worktree. Only when that finds
+// nothing does it search every folder in the workspace. Each search waits at
+// most a few seconds and returns up to MaxDefinitionResults matches.
+func (s *SearchService) FindDefinitions(name, rootID, dir string) ([]Match, error) {
 	if !identRe.MatchString(name) {
 		return nil, errors.New("not an identifier")
 	}
 	q := Query{Text: definitionPattern(name), Regex: true, CaseSensitive: true}
+	if rootID != "" {
+		near := q
+		near.Roots = []string{rootID}
+		// A folder whose name has glob characters is searched as the whole
+		// root: the two search engines read those characters differently.
+		if dir = strings.Trim(dir, "/"); dir != "" && !strings.ContainsAny(dir, "*?[]{}\\") {
+			near.Include = []string{dir + "/**"}
+		}
+		if found := s.findDefinitions(name, near); len(found) > 0 {
+			return found, nil
+		}
+	}
+	return s.findDefinitions(name, q), nil
+}
 
+func (s *SearchService) findDefinitions(name string, q Query) []Match {
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
 	defer cancel()
 	ctx, stop := context.WithCancel(ctx)
@@ -69,6 +90,9 @@ func (s *SearchService) FindDefinitions(name string) ([]Match, error) {
 	rgPath, rgErr := execpath.Find("rg")
 	var wg sync.WaitGroup
 	for _, root := range s.state.Roots() {
+		if len(q.Roots) > 0 && !slices.Contains(q.Roots, root.ID) {
+			continue
+		}
 		wg.Add(1)
 		go func(root Root) {
 			defer wg.Done()
@@ -105,7 +129,7 @@ func (s *SearchService) FindDefinitions(name string) ([]Match, error) {
 		}
 		return uniq[i].Line < uniq[j].Line
 	})
-	return uniq, nil
+	return uniq
 }
 
 func itoa(n int) string {

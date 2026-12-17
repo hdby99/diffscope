@@ -34,12 +34,15 @@ export function Engine(): $CancellablePromise<string> {
 }
 
 /**
- * FindDefinitions searches every folder in the workspace for places that look
- * like the definition of name. It waits for the search to finish (at most a
- * few seconds) and returns up to MaxDefinitionResults matches.
+ * FindDefinitions searches for places that look like the definition of name.
+ * It looks in the project of the file the lookup started from first: dir (a
+ * folder relative to root rootID, "" for the whole root), so a checkout's own
+ * definitions win over the same code in another worktree. Only when that finds
+ * nothing does it search every folder in the workspace. Each search waits at
+ * most a few seconds and returns up to MaxDefinitionResults matches.
  */
-export function FindDefinitions(name: string): $CancellablePromise<$models.Match[] | null> {
-    return $Call.ByID(747100111, name);
+export function FindDefinitions(name: string, rootID: string, dir: string): $CancellablePromise<$models.Match[] | null> {
+    return $Call.ByID(747100111, name, rootID, dir);
 }
 
 /**

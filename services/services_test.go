@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -419,6 +420,7 @@ func TestFindDefinitions(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "a.go"), "package a\n\nfunc greet(n string) string { return n }\n\nfunc (r *Repo) Save() error { return nil }\n\nvar x = greet(\"hi\")\n")
 	writeFile(t, filepath.Join(dir, "b.ts"), "export const render = (p: Props) => {}\nclass Widget {\n  private async load(id: string): Promise<void> {\n  }\n}\nrender(props)\n")
 	writeFile(t, filepath.Join(dir, "c.py"), "def greet(name):\n    pass\n\ngreet('x')\n")
+	writeFile(t, filepath.Join(dir, "d.js"), "module.exports = {\n  close: function (h) {},\n  open: async (p) => p,\n}\nexports.flush = function () {}\n")
 	ws, state := newServices(t, &recorder{})
 	if _, err := ws.Create([]string{dir}); err != nil {
 		t.Fatal(err)
@@ -426,7 +428,7 @@ func TestFindDefinitions(t *testing.T) {
 	s := NewSearchService(state, (&recorder{}).emit)
 	check := func(name string, want ...string) {
 		t.Helper()
-		got, err := s.FindDefinitions(name)
+		got, err := s.FindDefinitions(name, "", "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -445,7 +447,50 @@ func TestFindDefinitions(t *testing.T) {
 	check("Save", "a.go:5")            // Go method with a receiver
 	check("render", "b.ts:1")          // arrow function
 	check("load", "b.ts:3")            // class method with modifiers
-	if _, err := s.FindDefinitions("not a name"); err == nil {
+	check("close", "d.js:2")           // object member functions
+	check("open", "d.js:3")
+	check("flush", "d.js:5") // CommonJS export
+	if _, err := s.FindDefinitions("not a name", "", ""); err == nil {
 		t.Error("non-identifiers must be rejected")
+	}
+}
+
+// Two checkouts of the same code in one workspace: a lookup finds the
+// definition in the checkout it started from, and only looks elsewhere when
+// that checkout has none.
+func TestFindDefinitionsPrefersOwnCheckout(t *testing.T) {
+	dir, _ := filepath.EvalSymlinks(t.TempDir())
+	for _, wt := range []string{"main", "feature"} {
+		writeFile(t, filepath.Join(dir, wt, "src", "util.js"), "export function helper() {}\n")
+	}
+	writeFile(t, filepath.Join(dir, "main", "only.js"), "export function onlyInMain() {}\n")
+	ws, state := newServices(t, &recorder{})
+	w, err := ws.Create([]string{dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := w.Roots[0].ID
+	s := NewSearchService(state, (&recorder{}).emit)
+	paths := func(name, dir string) string {
+		t.Helper()
+		got, err := s.FindDefinitions(name, root, dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ps []string
+		for _, m := range got {
+			ps = append(ps, m.Path)
+		}
+		sort.Strings(ps)
+		return strings.Join(ps, ",")
+	}
+	if got := paths("helper", "feature"); got != "feature/src/util.js" {
+		t.Errorf("from feature: %s", got)
+	}
+	if got := paths("helper", ""); got != "feature/src/util.js,main/src/util.js" {
+		t.Errorf("whole root: %s", got)
+	}
+	if got := paths("onlyInMain", "feature"); got != "main/only.js" {
+		t.Errorf("should fall back to the rest of the workspace: %s", got)
 	}
 }

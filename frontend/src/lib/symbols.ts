@@ -21,7 +21,12 @@ export type Sym = {
   line: number // 1-based
   col: number // 0-based, UTF-16
   preview: string
-  top: boolean // starts at the beginning of its line (not indented)
+  /** Defined at the top level of the file: not inside a function, block or
+   *  parameter list. */
+  top: boolean
+  /** Only from extractSymbols(…, { scopes: true }): the range of code that
+   *  can see this name (its function, block or the whole file). */
+  scope?: [number, number]
 }
 
 // The most specific matching rule wins, so functions/methods are listed
@@ -39,34 +44,101 @@ const defHighlighter = tagHighlighter([
 
 const IDENT = /^[A-Za-z_$][\w$]*$/
 
-/** All definitions in one parsed file. */
-export function extractSymbols(tree: Tree, doc: Text, rootId: string, path: string): Sym[] {
+// Node names, across the grammars, of things whose contents are local: a name
+// defined inside one of them isn't at the top level of the file.
+const LOCAL = /^(Block|Body|FunctionBody|ClassBody|ParamList|Parameters|FormalParameters|ParameterList|ArrowFunction|FunctionExpression|LambdaExpression|Lambda)$/
+// Parameter lists: a parameter is visible in the whole function around it.
+const PARAMS = /Param/
+// Values that make a named variable a function: `const f = () => {}`.
+const FUNCTION_VALUE = /^(ArrowFunction|FunctionExpression|Lambda|LambdaExpression)$/
+
+/** All definitions in one parsed file. With scopes, each also gets the range
+ *  of code that can see it (for go-to-definition within the file). */
+export function extractSymbols(tree: Tree, doc: Text, rootId: string, path: string, opts?: { scopes?: boolean }): Sym[] {
   const out: Sym[] = []
-  highlightTree(tree, defHighlighter, (from, to, cls) => {
+  const add = (from: number, to: number, node: SyntaxNode, kind: SymbolKind) => {
     const name = doc.sliceString(from, to)
-    if (!IDENT.test(name) || insideImport(tree, from)) return
+    if (!IDENT.test(name)) return
+    let top = true
+    for (let n = node.parent; n; n = n.parent) {
+      // `import { x } from 'y'` "defines" x as far as the grammar is
+      // concerned, but for go-to-definition we want the real thing.
+      if (/Import/i.test(n.type.name)) return
+      if (LOCAL.test(n.type.name)) top = false
+    }
     const line = doc.lineAt(from)
-    out.push({
-      name,
-      kind: cls.split(' ')[0] as SymbolKind,
-      rootId,
-      path,
+    const sym: Sym = {
+      name, kind, rootId, path,
       line: line.number,
       col: from - line.from,
       preview: line.text.trim().slice(0, 160),
-      top: !/^\s/.test(line.text),
-    })
+      top,
+    }
+    if (opts?.scopes) sym.scope = scopeOf(node, doc.length)
+    out.push(sym)
+  }
+
+  highlightTree(tree, defHighlighter, (from, to, cls) => {
+    const node = tree.resolveInner(from, 1)
+    const exact = node.from === from && node.to === to
+    // `{ load }` is short for `{ load: load }`: it uses load, it doesn't
+    // define it.
+    if (exact && node.parent?.type.name === 'Property' && !node.prevSibling && !node.nextSibling) return
+    const kind = cls.split(' ')[0] as SymbolKind
+    add(from, to, node, exact ? refine(node, kind) : kind)
   })
+
+  // Definitions the grammars don't label as such:
+  //  - JavaScript functions assigned to objects: `exports.render = function…`,
+  //    `Foo.prototype.save = () => …`;
+  //  - Go methods: `func (r *Repo) Save()`.
+  tree.iterate({
+    enter(n) {
+      if (n.type.name === 'MethodDecl') {
+        const name = n.node.getChild('FieldName')
+        if (name) add(name.from, name.to, name, 'method')
+        return
+      }
+      if (n.type.name !== 'AssignmentExpression') return
+      const target = n.node.firstChild
+      const value = n.node.lastChild
+      const prop = target?.type.name === 'MemberExpression' ? target.lastChild : null
+      if (prop?.type.name === 'PropertyName' && value && FUNCTION_VALUE.test(value.type.name)) {
+        add(prop.from, prop.to, prop, 'function')
+      }
+    },
+  })
+  out.sort((a, b) => a.line - b.line || a.col - b.col)
   return out
 }
 
-/** `import { x } from 'y'` "defines" x as far as the grammar is concerned,
- *  but for go-to-definition we want to follow it to the real thing. */
-function insideImport(tree: Tree, pos: number): boolean {
-  for (let n: SyntaxNode | null = tree.resolveInner(pos, 1); n; n = n.parent) {
-    if (/Import/i.test(n.type.name)) return true
+/** A more exact kind than the grammar's label, where the syntax says more. */
+function refine(node: SyntaxNode, kind: SymbolKind): SymbolKind {
+  // A property followed by a parameter list is a method: `load() {}`.
+  if (kind === 'property' && node.nextSibling?.type.name === 'ParamList') return 'method'
+  // const f = () => {} / const C = class {}
+  if (kind === 'variable' && node.nextSibling?.type.name === 'Equals') {
+    const value = node.nextSibling.nextSibling?.type.name ?? ''
+    if (FUNCTION_VALUE.test(value)) return 'function'
+    if (value === 'ClassExpression') return 'class'
   }
-  return false
+  return kind
+}
+
+/** The code that can see a definition: for a parameter, its function; else
+ *  the innermost block or function around its declaration, or the file. */
+function scopeOf(node: SyntaxNode, end: number): [number, number] {
+  const decl = node.parent
+  if (decl && PARAMS.test(decl.type.name)) {
+    let fn: SyntaxNode | null = decl
+    while (fn && PARAMS.test(fn.type.name)) fn = fn.parent
+    return fn ? [fn.from, fn.to] : [0, end]
+  }
+  // Start above the declaration, so `function f() {}` isn't scoped to itself.
+  for (let n = decl?.parent ?? null; n; n = n.parent) {
+    if (LOCAL.test(n.type.name) && !PARAMS.test(n.type.name)) return [n.from, n.to]
+  }
+  return [0, end]
 }
 
 /** How likely a kind is to be what someone means by "go to definition". */
@@ -75,7 +147,10 @@ export const kindRank: Record<SymbolKind, number> = {
 }
 
 /** Is this symbol worth putting in the workspace-wide index? Local variables
- *  (indented, kind "variable") are left out to keep the index small. */
+ *  and parameters are left out to keep the index small, and so are plain
+ *  properties (object keys, struct fields), which are reached through a value
+ *  rather than by name. */
 export function indexable(s: Sym): boolean {
-  return (s.kind !== 'variable' && s.kind !== 'property') || s.top
+  if (s.kind === 'property') return false
+  return s.kind !== 'variable' || s.top
 }
