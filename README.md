@@ -4,15 +4,23 @@ A **read-only** desktop code viewer for your local folders. Browse a file tree, 
 
 ![Diffscope showing a side-by-side diff of an unstaged change, with the Changes panel listing staged and unstaged files](docs/screenshots/02-diff.png)
 
-**[Download the latest release](https://github.com/hdby99/diffscope/releases/latest)** (macOS 12+, Apple Silicon and Intel)
-
-Or install with Homebrew:
+## Install
 
 ```bash
 brew install --cask hdby99/tap/diffscope
 ```
 
-Built with **Go** (backend) + **Svelte** (frontend) using **[Wails v3](https://v3.wails.io)**, which turns the two into one small native app (about a 9 MB download on macOS, 22 MB installed, covering both Apple Silicon and Intel). It's designed to feel like a Mac app: a translucent sidebar, your System Settings accent colour, native scrollbars and an Xcode-style dark code theme.
+Or **[download the latest release](https://github.com/hdby99/diffscope/releases/latest)**, unzip it and drag Diffscope into Applications. macOS 12 or later, Apple Silicon and Intel (about an 11 MB download, 14 MB installed). It needs `git` (`xcode-select --install`).
+
+> **First launch from the download:** the app isn't notarized by Apple yet, so macOS blocks it once. Right-click **Diffscope** → **Open** → **Open** (or **System Settings → Privacy & Security → Open Anyway**). Installing with Homebrew skips this. After that, the app tells you when a new version is out and can update itself.
+
+## What makes it different
+
+- **Read-only by design.** Nothing in the app can change your files, branches or staging area, so it's safe to leave open on any checkout. The one write is **Fetch**.
+- **Go to definition that follows imports and stays in your worktree.** ⌘-click a name and it opens the file the name is imported from, in JavaScript, TypeScript and Python, not just a function with a similar name. In a folder holding several worktrees of one repository, it never jumps into a sibling worktree's copy.
+- **Branch diff.** See everything your branch changed since it split off `origin/main`, like a pull request, without leaving the app.
+
+Built with **Go** (backend) + **Svelte** (frontend) using **[Wails v3](https://v3.wails.io)**, which turns the two into one small native app covering both Apple Silicon and Intel. It's designed to feel like a Mac app: a translucent sidebar, your System Settings accent colour, native scrollbars and an Xcode-style dark code theme.
 
 ## Screenshots
 
@@ -39,32 +47,15 @@ Built with **Go** (backend) + **Svelte** (frontend) using **[Wails v3](https://v
 | **Branch diff** | Switch the Changes panel to **Branch** to see everything your branch changed since it split off from another branch (`origin/main` by default), like a pull request. Pick any branch or tag to compare with, and choose whether uncommitted work counts. |
 | **Fetch** | The ↓ button on a repository's row in the Changes panel (shown when you point at the row) runs `git fetch`, so `origin/main` and the ↑ ↓ ahead/behind counts are current. Your files and local branches aren't touched. |
 | **Quick Open** | <kbd>⌘P</kbd> to jump to any file by typing part of its name. |
-| **Go to definition** | <kbd>⌘</kbd>-click a name, or press <kbd>F12</kbd>, to jump to where it's defined, in any highlighted language. Several matches open a picker. |
+| **Go to definition** | <kbd>⌘</kbd>-click a name, or press <kbd>F12</kbd>, to jump to where it's defined. Names that the file imports (`import`, `require`, Python `from … import`, including re-exports and relative imports) open the file they come from; anything else is looked up in an index of the project and then by text search, in any highlighted language. Each git checkout (worktree) is indexed on its own, and definitions are never taken from a sibling worktree. Several matches open a picker. |
 | **Back / forward** | <kbd>⌘[</kbd> and <kbd>⌘]</kbd> (or the ‹ › buttons) step through the files and diffs you've viewed, restoring the cursor and scroll position. |
 | **Themes** | Six dark themes: Native Mac (default), Graphite, GitHub Dark, Catppuccin Mocha, Tokyo Night and Rosé Pine. Click the theme name in the status bar. |
 | **Updates** | Checks GitHub for a new version on launch and once a day, and installs it when you ask. Only releases signed with Diffscope's key are accepted. That check is the only time the app goes online on its own, and you can turn it off (click the version number at the bottom). |
 | **Live refresh** | Edit files elsewhere or run `git add` in a terminal and the tree, open files and Changes panel update by themselves. |
 
-## Quick start
-
-**You need:** Go 1.23+, Node.js 20+, git. Optional but recommended for faster search: `brew install ripgrep`.
-
-```bash
-# 1. Install the Wails command-line tool (once)
-go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
-
-# 2. Run in development mode (hot-reloads the frontend when you edit it)
-wails3 dev
-
-# 3. Build a real app
-wails3 task package        # -> bin/diffscope.app on macOS
-```
-
-If `wails3` isn't found, add Go's bin folder to your PATH: `export PATH="$HOME/go/bin:$PATH"`.
-
 ## Keyboard shortcuts
 
-On Windows and Linux use <kbd>Ctrl</kbd> where this says <kbd>⌘</kbd>.
+Released builds are macOS only. The code uses <kbd>Ctrl</kbd> where this says <kbd>⌘</kbd> on other platforms, but they aren't built or tested.
 
 | Shortcut | Action |
 |---|---|
@@ -81,13 +72,28 @@ On Windows and Linux use <kbd>Ctrl</kbd> where this says <kbd>⌘</kbd>.
 
 Every file or diff you open gets its own tab and stays open until you close it.
 
+## Build from source
+
+**You need:** Go 1.23+, Node.js 20+, git. Optional but recommended for faster search: `brew install ripgrep`.
+
+```bash
+# 1. Install the Wails command-line tool (once)
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+
+# 2. Run in development mode (hot-reloads the frontend when you edit it)
+wails3 dev
+
+# 3. Build a real app
+wails3 task package        # -> bin/diffscope.app on macOS
+```
+
+If `wails3` isn't found, add Go's bin folder to your PATH: `export PATH="$HOME/go/bin:$PATH"`.
+
 ## Where your data is stored
 
 Saved workspaces live in one JSON file, written about a second after each change:
 
 - macOS: `~/Library/Application Support/Diffscope/workspaces.json`
-- Linux: `~/.config/Diffscope/workspaces.json`
-- Windows: `%AppData%\Diffscope\workspaces.json`
 
 Set `DIFFSCOPE_CONFIG_DIR=/some/folder` to use a different folder (handy for testing).
 
