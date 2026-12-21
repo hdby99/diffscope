@@ -41,7 +41,7 @@ Built with **Go** (backend) + **Svelte** (frontend) using **[Wails v3](https://v
 |---|---|
 | **Workspaces** | A workspace holds one or more folders. It saves itself automatically (open tabs, scroll positions, sidebar) and reopens on launch. Switch with <kbd>Ctrl</kbd>+<kbd>R</kbd>. |
 | **File tree** | Folders load when you expand them, and only visible rows are drawn, so huge repos stay fast. Respects `.gitignore` (the eye button shows ignored files). Changed files are coloured. |
-| **Code viewer** | CodeMirror 6, read-only: syntax highlighting for 100+ languages, folding, find in file (<kbd>⌘F</kbd>), go to line (<kbd>⌘G</kbd>). |
+| **Code viewer** | CodeMirror 6, read-only: syntax highlighting for 100+ languages, folding, find in file (<kbd>⌘F</kbd>), go to line (<kbd>⌘G</kbd>). Markdown files have a Source / Preview switch. |
 | **Search** | Searches every folder in the workspace, with regex / match case / whole word toggles, include and exclude globs, and a per-folder filter. Uses [ripgrep](https://github.com/BurntSushi/ripgrep) when installed, with a built-in fallback. |
 | **Changes** | Uncommitted changes per repository, split into **Staged** and **Changes** (unstaged). Click a file for a side-by-side diff. |
 | **Branch diff** | Switch the Changes panel to **Branch** to see everything your branch changed since it split off from another branch (`origin/main` by default), like a pull request. Pick any branch or tag to compare with, and choose whether uncommitted work counts. |

@@ -5,7 +5,7 @@
 // function returning a Promise, and every Go struct becomes a TypeScript class.
 // Components import from here rather than from the bindings directly, so if
 // the backend changes there's one place to adapt.
-import { Events } from '@wailsio/runtime'
+import { Events, Browser } from '@wailsio/runtime'
 
 export {
   WorkspaceService,
@@ -48,6 +48,11 @@ export { Ev }
 /** Listen for a backend event. Returns a function that stops listening. */
 export function on<D>(name: string, cb: (data: D) => void): () => void {
   return Events.On(name, (ev: { data: unknown }) => cb(ev.data as D))
+}
+
+/** Open a web address in the system browser (a new tab when running in a browser). */
+export function openExternal(url: string) {
+  Browser.OpenURL(url).catch(() => window.open(url, '_blank', 'noopener'))
 }
 
 /** Turns any thrown value into a readable message. */

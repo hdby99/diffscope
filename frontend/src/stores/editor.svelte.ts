@@ -62,6 +62,8 @@ const MAX_HISTORY = 100
 
 class EditorStore {
   tabs = $state<Tab[]>([])
+  /** Tabs of Markdown files that show the rendered preview instead of the source (by tab id). */
+  rendered = $state<Record<string, boolean>>({})
   private _activeId = $state<string | null>(null)
 
   /**

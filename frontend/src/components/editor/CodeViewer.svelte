@@ -7,13 +7,14 @@
   long files scroll smoothly.
 -->
 <script lang="ts">
-  import { onMount, onDestroy, untrack } from 'svelte'
+  import { onMount, onDestroy, untrack, tick } from 'svelte'
   import { EditorState, EditorSelection, Compartment } from '@codemirror/state'
   import { EditorView } from '@codemirror/view'
   import { viewerExtensions, loadLanguage } from '../../lib/codemirror'
   import { definitionNavigation } from '../../lib/definitions'
   import { FileService, errorText, fileKey, type FileContent } from '../../lib/api'
   import { editor, type FileTab } from '../../stores/editor.svelte'
+  import MarkdownPreview from './MarkdownPreview.svelte'
 
   let { tab }: { tab: FileTab } = $props()
 
@@ -25,6 +26,13 @@
   let error = $state('')
   let loadedKey = ''
   let token = 0
+
+  // Markdown files can be shown rendered. The source view stays mounted underneath.
+  const isMarkdown = $derived(/\.(md|markdown)$/i.test(tab.path))
+  const MAX_PREVIEW = 1_000_000 // characters; rendering is not incremental
+  const canRender = $derived(isMarkdown && !!file && !file.isBinary && !error && file.content.length <= MAX_PREVIEW)
+  const rendering = $derived(canRender && !!editor.rendered[tab.id])
+  const setRendered = (on: boolean) => (editor.rendered[tab.id] = on)
 
   onMount(() => {
     view = new EditorView({ parent: host, state: EditorState.create({ doc: '' }) })
@@ -77,7 +85,7 @@
       requestAnimationFrame(() => {
         if (my !== token || !view) return
         view.scrollDOM.scrollTop = keepScroll
-        if (tab.reveal && !sameFile) revealNow()
+        if (tab.reveal && !sameFile) showSource().then(revealNow)
         else if (tab.cursorAt && !sameFile) placeCursor()
       })
     } catch (e) {
@@ -94,8 +102,15 @@
   let lastReveal: unknown = undefined
   $effect(() => {
     const r = tab.reveal
-    if (r && r !== lastReveal && loadedKey === tab.id) revealNow()
+    if (r && r !== lastReveal && loadedKey === tab.id) void showSource().then(revealNow)
   })
+
+  /** Search results and go-to-definition point at a line, which only the source view can show. */
+  async function showSource() {
+    if (!editor.rendered[tab.id]) return
+    editor.rendered[tab.id] = false
+    await tick()
+  }
 
   // Back/forward: put the cursor where it was, keeping the restored scroll.
   function placeCursor() {
@@ -127,6 +142,12 @@
 </script>
 
 <div class="viewer">
+  {#if canRender}
+    <div class="mdbar" role="group" aria-label="Markdown view">
+      <button class:on={!rendering} onclick={() => setRendered(false)}>Source</button>
+      <button class:on={rendering} onclick={() => setRendered(true)}>Preview</button>
+    </div>
+  {/if}
   {#if error}
     <div class="banner error">{error.includes('no such file') ? 'This file no longer exists.' : error}</div>
   {:else if file?.isBinary}
@@ -136,7 +157,8 @@
   {:else if file?.notUtf8}
     <div class="banner">This file isn't valid UTF-8; shown as Latin-1.</div>
   {/if}
-  <div class="cm-host" class:hidden={!!error || file?.isBinary} bind:this={host}></div>
+  <div class="cm-host" class:hidden={!!error || file?.isBinary || rendering} bind:this={host}></div>
+  {#if rendering && file}<MarkdownPreview {tab} text={file.content} />{/if}
 </div>
 
 <style>
@@ -147,4 +169,8 @@
   .cm-host :global(.cm-editor.cm-focused) { outline: none; }
   .banner { padding: 6px 14px; background: var(--bg-chrome); box-shadow: inset 0 -0.5px 0 var(--border-strong); color: var(--text-muted); font-size: 12px; }
   .banner.error { color: var(--deleted); }
+  .mdbar { display: flex; justify-content: flex-end; gap: 2px; padding: 5px 12px; background: var(--bg-chrome); box-shadow: inset 0 -0.5px 0 var(--border-strong); }
+  .mdbar button { padding: 2px 11px; border-radius: 6px; color: var(--text-muted); font-size: 12px; }
+  .mdbar button:hover { background: var(--bg-hover); color: var(--text); }
+  .mdbar button.on { background: var(--bg-selected); color: var(--text); }
 </style>

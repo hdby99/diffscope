@@ -10,6 +10,7 @@ frontend/src/
 ├── lib/
 │   ├── api.ts              the ONLY place that imports the generated bindings
 │   ├── codemirror.ts       shared CodeMirror setup + language loading
+│   ├── markdown.ts         Markdown text → DOM for the .md preview, and what its links mean
 │   ├── languages.ts        which language a file is, and loading its grammar
 │   └── keys.ts             ⌘ vs Ctrl helpers
 ├── workers/                indexer.ts reads and parses files for the symbol index, off the UI thread
@@ -20,7 +21,7 @@ frontend/src/
     ├── QuickOpen.svelte    ⌘P
     ├── shell/              AppShell, Sidebar, StatusBar, Welcome, WorkspaceSwitcher, WorkspaceList, Modal
     ├── tree/FileTree.svelte
-    ├── editor/             EditorArea (tabs), CodeViewer, DiffViewer
+    ├── editor/             EditorArea (tabs), CodeViewer, MarkdownPreview, DiffViewer
     ├── search/SearchPanel.svelte
     └── changes/ChangesPanel.svelte
 ```
@@ -98,6 +99,12 @@ The trick that makes huge lists fast. It renders a tall empty `div` (row count �
 ### `DiffViewer.svelte`
 
 Uses `MergeView` from `@codemirror/merge` with the two texts from `GitService.DiffPair`. Options: `highlightChanges` marks the exact changed characters, and `collapseUnchanged` folds long unchanged stretches into "N unchanged lines" bars. `goToNextChunk` / `goToPreviousChunk` move between changes.
+
+### `MarkdownPreview.svelte` and `lib/markdown.ts`
+
+For `.md` and `.markdown` files, `CodeViewer` shows a Source / Preview switch (the choice is kept per tab in `editor.rendered`). The source view stays mounted underneath, so scroll position and selection survive the switch. Jumps that point at a line (search results, go to definition) switch back to Source first.
+
+`lib/markdown.ts` parses the text with Lezer's Markdown grammar (the GitHub extensions: tables, task lists, strikethrough, bare links) and builds elements from the parse tree. It never uses `innerHTML`: everything from the file goes into text nodes or plain attributes, so a hostile file can't put script into the window. Raw HTML is not rendered (block HTML shows its text, inline tags are dropped) and images show their alt text, because the app only reads text files. Links carry no `href`; `MarkdownPreview` decides what a click does: web addresses open in the system browser, `#heading` scrolls, relative paths open that file in a tab, and other schemes (`javascript:`, `data:`) do nothing. Files over 1 million characters get no preview.
 
 ### `lib/codemirror.ts`
 
