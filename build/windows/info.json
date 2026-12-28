@@ -1,12 +1,12 @@
 {
 	"fixed": {
-		"file_version": "0.6.8",
-		"product_version": "0.6.8"
+		"file_version": "0.6.9",
+		"product_version": "0.6.9"
 	},
 	"info": {
 		"0409": {
-			"FileVersion": "0.6.8",
-			"ProductVersion": "0.6.8",
+			"FileVersion": "0.6.9",
+			"ProductVersion": "0.6.9",
 			"CompanyName": "Diffscope",
 			"FileDescription": "A read-only viewer for code and uncommitted changes",
 			"LegalCopyright": "(c) 2026, Diffscope",
