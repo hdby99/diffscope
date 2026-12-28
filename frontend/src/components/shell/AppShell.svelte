@@ -7,6 +7,7 @@
   import StatusBar from './StatusBar.svelte'
   import WorkspaceSwitcher from './WorkspaceSwitcher.svelte'
   import EditorArea from '../editor/EditorArea.svelte'
+  import TerminalPanel from '../terminal/TerminalPanel.svelte'
   import QuickOpen from '../QuickOpen.svelte'
   import DefinitionPicker from '../DefinitionPicker.svelte'
   import BasePicker from '../changes/BasePicker.svelte'
@@ -14,13 +15,23 @@
   import { nav } from '../../stores/nav.svelte'
   import { layout } from '../../stores/layout.svelte'
   import { editor } from '../../stores/editor.svelte'
-  import { mod } from '../../lib/keys'
+  import { terminals } from '../../stores/terminals.svelte'
+  import { isMac, mod } from '../../lib/keys'
 
   let { quickOpenFiles = $bindable(null) }: { quickOpenFiles?: any } = $props()
 
   function onkeydown(e: KeyboardEvent) {
     const k = e.key.toLowerCase()
-    if (mod(e) && !e.shiftKey && k === 'p') layout.quickOpen = true
+    // In a terminal, Ctrl combinations belong to the shell (Ctrl+R searches its
+    // history), and closing and switching tabs is about terminals.
+    const inTerminal = e.target instanceof Element && !!e.target.closest('.terminal-panel')
+    if (e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'Backquote' && terminals.available) {
+      if (e.shiftKey) void terminals.open()
+      else terminals.toggle(inTerminal)
+    } else if (inTerminal && terminals.onKey(e)) {
+      // done
+    } else if (inTerminal && (!isMac || (e.ctrlKey && !e.metaKey))) return
+    else if (mod(e) && !e.shiftKey && k === 'p') layout.quickOpen = true
     else if (mod(e) && e.shiftKey && k === 'f') layout.showTab('search')
     else if (mod(e) && e.shiftKey && k === 'e') layout.showTab('files')
     else if (mod(e) && e.shiftKey && k === 'g') layout.showTab('changes')
@@ -69,6 +80,7 @@
     <div class="resizer" role="separator" aria-orientation="vertical" onpointerdown={startResize}></div>
     <section class="editor">
       <EditorArea />
+      {#if terminals.visible}<TerminalPanel />{/if}
       <StatusBar />
     </section>
   </div>

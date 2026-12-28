@@ -1,6 +1,6 @@
 # Diffscope
 
-A **read-only** desktop code viewer for your local folders. Browse a file tree, read code with syntax highlighting, search across everything, and review your uncommitted changes, or everything your branch changed, side by side. Nothing in the app can change your files, your branches or what you've staged. The one thing it writes to a repository is **Fetch**, which only downloads new commits and updates `origin/*`.
+A **read-only** desktop code viewer for your local folders. Browse a file tree, read code with syntax highlighting, search across everything, and review your uncommitted changes, or everything your branch changed, side by side. The viewer can't change your files, your branches or what you've staged. The one thing it writes to a repository is **Fetch**, which only downloads new commits and updates `origin/*`. When you do want to run something, there's a **terminal** panel; commands you type there can change files, as in any terminal.
 
 ![Diffscope showing a side-by-side diff of an unstaged change, with the Changes panel listing staged and unstaged files](docs/screenshots/02-diff.png)
 
@@ -16,7 +16,7 @@ Or **[download the latest release](https://github.com/hdby99/diffscope/releases/
 
 ## What makes it different
 
-- **Read-only by design.** Nothing in the app can change your files, branches or staging area, so it's safe to leave open on any checkout. The one write is **Fetch**.
+- **Read-only by design.** Browsing, searching and reviewing never change your files, branches or staging area. The one write is **Fetch**. The terminal is separate: nothing runs in it until you open one and type.
 - **Go to definition that follows imports and stays in your worktree.** ⌘-click a name and it opens the file the name is imported from, in JavaScript, TypeScript and Python, not just a function with a similar name. In a folder holding several worktrees of one repository, it never jumps into a sibling worktree's copy.
 - **Branch diff.** See everything your branch changed since it split off `origin/main`, like a pull request, without leaving the app.
 
@@ -49,6 +49,7 @@ Built with **Go** (backend) + **Svelte** (frontend) using **[Wails v3](https://v
 | **Quick Open** | <kbd>⌘P</kbd> to jump to any file by typing part of its name. |
 | **Go to definition** | <kbd>⌘</kbd>-click a name, or press <kbd>F12</kbd>, to jump to where it's defined. Names that the file imports (`import`, `require`, Python `from … import`, including re-exports and relative imports) open the file they come from; anything else is looked up in an index of the project and then by text search, in any highlighted language. Each git checkout (worktree) is indexed on its own, and definitions are never taken from a sibling worktree. Several matches open a picker. |
 | **Back / forward** | <kbd>⌘[</kbd> and <kbd>⌘]</kbd> (or the ‹ › buttons) step through the files and diffs you've viewed, restoring the cursor and scroll position. |
+| **Terminals** | Open as many as you need in a panel at the bottom (<kbd>Ctrl</kbd>+<kbd>`</kbd>) and switch between their tabs; a dot marks the ones with new output. A new terminal starts in the repository or worktree of the file you're viewing, or use the terminal button on a folder or repository row. They run your own login shell and keep running while the panel is hidden or you're in another workspace, until you quit the app. <kbd>⌘</kbd>-click a path like `src/app.ts:12` in the output to open it in the viewer. |
 | **Themes** | Six dark themes: Native Mac (default), Graphite, GitHub Dark, Catppuccin Mocha, Tokyo Night and Rosé Pine. Click the theme name in the status bar. |
 | **Updates** | Checks GitHub for a new version on launch and once a day, and installs it when you ask. Only releases signed with Diffscope's key are accepted. That check is the only time the app goes online on its own, and you can turn it off (click the version number at the bottom). |
 | **Live refresh** | Edit files elsewhere or run `git add` in a terminal and the tree, open files and Changes panel update by themselves. |
@@ -68,7 +69,17 @@ Released builds are macOS only. The code uses <kbd>Ctrl</kbd> where this says <k
 | <kbd>⌘[</kbd> / <kbd>⌘]</kbd> | Go back / forward (also the mouse's back and forward buttons) |
 | <kbd>⌘</kbd>-click or <kbd>F12</kbd> | Go to definition |
 | <kbd>Ctrl</kbd>+<kbd>-</kbd> | Return from the last go-to-definition jump |
+| <kbd>Ctrl</kbd>+<kbd>`</kbd> / <kbd>Ctrl</kbd>+<kbd>⇧</kbd>+<kbd>`</kbd> | Show or hide the terminals / new terminal |
 | Arrow keys, <kbd>Enter</kbd> | Move around the file tree, open |
+
+While the keyboard is in a terminal, <kbd>Ctrl</kbd> combinations go to the shell, except these, and the other <kbd>⌘</kbd> shortcuts still work:
+
+| Shortcut | Action |
+|---|---|
+| <kbd>Ctrl</kbd>+<kbd>Tab</kbd> / <kbd>Ctrl</kbd>+<kbd>⇧</kbd>+<kbd>Tab</kbd>, or <kbd>⌘⇧]</kbd> / <kbd>⌘⇧[</kbd> | Next / previous terminal |
+| <kbd>⌘1</kbd> to <kbd>⌘9</kbd> | Go to that terminal |
+| <kbd>⌘T</kbd> / <kbd>⌘W</kbd> | New terminal in the same folder / close this one |
+| <kbd>⌘F</kbd> / <kbd>⌘K</kbd> | Find in the output / clear it |
 
 Every file or diff you open gets its own tab and stays open until you close it.
 

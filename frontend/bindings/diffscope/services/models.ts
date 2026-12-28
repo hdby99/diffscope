@@ -307,6 +307,32 @@ export interface SearchError {
 }
 
 /**
+ * TerminalInfo describes a terminal that was just started.
+ */
+export interface TerminalInfo {
+    "id": string;
+
+    /**
+     * absolute path
+     */
+    "dir": string;
+}
+
+/**
+ * TerminalOutput is what one terminal printed since the last Poll.
+ */
+export interface TerminalOutput {
+    "id": string;
+
+    /**
+     * base64 in JSON; may end in the middle of a character
+     */
+    "data": string | null;
+    "exited": boolean;
+    "code": number;
+}
+
+/**
  * UpdateStatus is what the UI shows about versions.
  */
 export interface UpdateStatus {

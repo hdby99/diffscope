@@ -22,6 +22,7 @@
   import { layout, type SidebarTab } from './stores/layout.svelte'
   import { compare } from './stores/compare.svelte'
   import { update } from './stores/update.svelte'
+  import { terminals } from './stores/terminals.svelte'
   import UpdateDialog from './components/UpdateDialog.svelte'
 
   let quickOpenFiles = $state<unknown[] | null>(null)
@@ -30,6 +31,7 @@
     void workspace.init()
     search.init()
     void update.start()
+    void terminals.init()
 
     const offFs = on<FsChangedEvent>(Ev.FsChanged, (ev) => {
       tree.onFsChanged(ev)
@@ -83,6 +85,7 @@
         editor.restore(ws)
         layout.sidebarTab = (ws?.ui?.sidebarTab as SidebarTab) || 'files'
         layout.sidebarWidth = ws?.ui?.sidebarWidth || 280
+        terminals.restore(ws?.ui?.terminalHeight)
         search.reset()
         git.clear()
         compare.restore(ws?.ui)
@@ -114,7 +117,7 @@
   $effect(() => {
     const ws = workspace.current
     if (!ws) return
-    const ui = { sidebarTab: layout.sidebarTab, sidebarWidth: Math.round(layout.sidebarWidth), ...editor.snapshot(), ...compare.snapshot() }
+    const ui = { sidebarTab: layout.sidebarTab, sidebarWidth: Math.round(layout.sidebarWidth), terminalHeight: Math.round(terminals.height), ...editor.snapshot(), ...compare.snapshot() }
     const json = JSON.stringify(ui)
     if (json === lastSaved) return
     clearTimeout(saveTimer)

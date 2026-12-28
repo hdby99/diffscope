@@ -14,6 +14,7 @@ export {
   SearchService,
   WatcherService,
   UpdateService,
+  TerminalService,
 } from '../../bindings/diffscope/services'
 
 export type {
@@ -24,6 +25,7 @@ export type {
   FileContent,
   FileRef,
   FileChange,
+  TerminalOutput,
   RepoStatus,
   DiffPair,
   Ref,

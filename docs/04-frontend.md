@@ -12,6 +12,9 @@ frontend/src/
 │   ├── codemirror.ts       shared CodeMirror setup + language loading
 │   ├── markdown.ts         Markdown text → DOM for the .md preview, and what its links mean
 │   ├── languages.ts        which language a file is, and loading its grammar
+│   ├── terminalLinks.ts    finds paths and web addresses in terminal output
+│   ├── terminalTheme.ts    the app's colours as an xterm.js theme
+│   ├── xterm.ts            xterm.js, loaded when the first terminal opens
 │   └── keys.ts             ⌘ vs Ctrl helpers
 ├── workers/                indexer.ts reads and parses files for the symbol index, off the UI thread
 ├── stores/                 app state (see below)
@@ -23,6 +26,7 @@ frontend/src/
     ├── tree/FileTree.svelte
     ├── editor/             EditorArea (tabs), CodeViewer, MarkdownPreview, DiffViewer
     ├── search/SearchPanel.svelte
+    ├── terminal/TerminalPanel.svelte
     └── changes/ChangesPanel.svelte
 ```
 
@@ -56,7 +60,12 @@ Markup uses `{#if}`, `{#each items as item (item.id)}` and `{expression}`. Snipp
 | `symbols.svelte.ts` | symbol index for go-to-definition, one per project (a git checkout, else a workspace folder; see `lib/projects.ts`). A project is indexed when you first open a file in it, up to 15,000 files, and at most 3 projects are kept (the least recently used is dropped). Files are read and parsed in a web worker that shuts down when idle | `FileService.ListProjectFiles`; the worker calls `ReadFile` |
 | `nav.svelte.ts` | go-to-definition picker and status-bar notices (jumps are recorded in the editor's ⌘[ / ⌘] history via `editor.jumpTo`) | the editor store |
 | `git.svelte.ts` | status per repository; derived maps of file → status letter and folders with changes | `GitService` |
+| `terminals.svelte.ts` | open terminals, the active one per workspace, panel height; sends typing and brings output | `TerminalService` |
 | `search.svelte.ts` | query and toggles, streamed matches, grouped `rows` | `SearchService` + `search:*` events |
+
+### The terminals store
+
+Each open terminal is a `Term` object that owns its xterm.js instance and its page element, so it keeps running, and keeps its output, while another tab is showing or the panel is hidden. `TerminalPanel` only puts the active one's element on the page. Terminals belong to the workspace they were opened in.
 
 ### The tree store, in more detail
 

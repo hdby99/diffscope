@@ -41,7 +41,7 @@
       </span>
     </button>
     {#if workspace.error}<p class="error">{workspace.error}</p>{/if}
-    <p class="note faint">Read-only: Diffscope never changes your files, branches or staged changes. Fetch only updates origin/*.</p>
+    <p class="note faint">Read-only viewer: browsing and reviewing never change your files, branches or staged changes. Fetch only updates origin/*. The terminal runs what you type.</p>
     {#if update.available}
       <button class="btn primary newver" onclick={() => (layout.updateDialog = true)}>Update to {update.available}</button>
     {/if}

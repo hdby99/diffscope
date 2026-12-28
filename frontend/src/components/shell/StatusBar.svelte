@@ -9,6 +9,7 @@
   import { nav } from '../../stores/nav.svelte'
   import { theme } from '../../stores/theme.svelte'
   import { update } from '../../stores/update.svelte'
+  import { terminals } from '../../stores/terminals.svelte'
   import { Clipboard } from '@wailsio/runtime'
 
   const active = $derived(editor.active)
@@ -63,7 +64,12 @@
   {/if}
   {#if active}<span class="item">{editor.language}</span>{/if}
   <button class="item" title="Choose a colour theme" onclick={() => (layout.themePicker = true)}>{theme.name}</button>
-  <span class="item faint">Read Only</span>
+  {#if terminals.available}
+    <button class="item" title="Show or hide the terminal (⌃`)" onclick={() => (terminals.visible ? terminals.hide() : terminals.toggle(false))}>
+      <Icon name="terminal" size={13} />{terminals.list.length ? `Terminal ${terminals.list.length}` : 'Terminal'}
+    </button>
+  {/if}
+  <span class="item faint" title="Files open in the viewer can't be edited">Read Only</span>
   {#if update.available}
     <button class="item new" title="A new version of Diffscope is ready" onclick={() => (layout.updateDialog = true)}>Update to {update.available}</button>
   {:else if update.current}

@@ -14,6 +14,7 @@
   import { workspace } from '../../stores/workspace.svelte'
   import { dirname } from '../../lib/codemirror'
   import { fileKey } from '../../lib/api'
+  import { terminals } from '../../stores/terminals.svelte'
 
   let list: VirtualList<TreeRow> | undefined = $state()
   const ROW = 28
@@ -79,6 +80,11 @@
     e.preventDefault()
   }
 
+  function openTerminal(e: MouseEvent, rootId: string, path: string) {
+    e.stopPropagation()
+    void terminals.open({ rootId, path })
+  }
+
   const multiRoot = $derived(tree.roots.length > 1)
 </script>
 
@@ -86,6 +92,7 @@
   <header class="panel-head">
     <span class="section-title">{multiRoot ? 'Folders' : (tree.roots[0]?.label ?? 'Files')}</span>
     <div class="actions">
+      {#if terminals.available && tree.roots.length === 1 && !tree.roots[0].missing}<button class="icon-btn" title="Open terminal in {tree.roots[0].label}" onclick={(e) => openTerminal(e, tree.roots[0].id, '')}><Icon name="terminal" size={15} /></button>{/if}
       <button class="icon-btn" class:on={tree.showIgnored} title="Show ignored files" onclick={() => tree.setShowIgnored(!tree.showIgnored)}><Icon name="eye" size={15} /></button>
       <button class="icon-btn" title="Collapse all" onclick={() => tree.collapseAll()}><Icon name="collapse" size={15} /></button>
       <button class="icon-btn" title="Add folder to workspace" onclick={() => workspace.addFolder()}><Icon name="plus" size={15} /></button>
@@ -119,8 +126,9 @@
               {#if r.root.missing}
                 <span class="faint small">Not found</span>
                 <button class="link" onclick={(e) => { e.stopPropagation(); workspace.removeFolder(r.root.id) }}>Remove</button>
-              {:else if multiRoot}
-                <button class="icon-btn row-action" title="Remove folder from workspace" onclick={(e) => { e.stopPropagation(); workspace.removeFolder(r.root.id) }}><Icon name="x" size={12} /></button>
+              {:else}
+                {#if terminals.available}<button class="icon-btn row-action" title="Open terminal in {r.root.label}" onclick={(e) => openTerminal(e, r.root.id, '')}><Icon name="terminal" size={13} /></button>{/if}
+                {#if multiRoot}<button class="icon-btn row-action" title="Remove folder from workspace" onclick={(e) => { e.stopPropagation(); workspace.removeFolder(r.root.id) }}><Icon name="x" size={12} /></button>{/if}
               {/if}
             </div>
           {:else if r.kind === 'entry'}
@@ -143,6 +151,7 @@
               {#if r.entry.isDir}<span class="kind folder"><Icon name="folderFill" size={15} /></span>{:else}<FileIcon name={r.entry.name} />{/if}
               <span class="name ellipsis {status ? 'st-' + status : ''}">{r.entry.name}</span>
               {#if status}<span class="badge st-{status}">{status === '?' ? 'U' : status}</span>{/if}
+              {#if r.entry.isDir && terminals.available}<button class="icon-btn row-action" title="Open terminal in {r.entry.name}" onclick={(e) => openTerminal(e, r.rootId, r.entry.path)} ondblclick={(e) => e.stopPropagation()}><Icon name="terminal" size={13} /></button>{/if}
               {#if dirty}<span class="dot"></span>{/if}
             </div>
           {:else}

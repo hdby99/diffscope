@@ -16,6 +16,7 @@
   import { editor, diffId, type DiffSpec } from '../../stores/editor.svelte'
   import { workspace } from '../../stores/workspace.svelte'
   import { layout } from '../../stores/layout.svelte'
+  import { terminals } from '../../stores/terminals.svelte'
   import { nav } from '../../stores/nav.svelte'
   import { compare, shortRef } from '../../stores/compare.svelte'
   import { basename, dirname } from '../../lib/codemirror'
@@ -150,6 +151,7 @@
                 <span class="ellipsis">{r.repo.name}</span>
                 <span class="branch faint ellipsis">{r.repo.branch}{#if r.repo.ahead} ↑{r.repo.ahead}{/if}{#if r.repo.behind} ↓{r.repo.behind}{/if}</span>
               </button>
+              {#if terminals.available && terminals.placeOf(r.repo.top)}<button class="icon-btn row-fetch" title="Open terminal in {r.repo.name}" onclick={() => terminals.open(terminals.placeOf(r.repo.top))}><Icon name="terminal" size={13} /></button>{/if}
               <button class="icon-btn row-fetch" class:spin={git.fetching[r.repo.repoId]} disabled={git.fetching[r.repo.repoId]} title="Fetch {r.repo.name}" onclick={() => fetchRepo(r.repo)}><Icon name="fetch" size={13} /></button>
               {#if r.collapsed && r.count !== null}<span class="count">{r.count}</span>{/if}
             </div>

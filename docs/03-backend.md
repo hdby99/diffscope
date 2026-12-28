@@ -160,6 +160,17 @@ Watches the workspace's folders and emits `fs:changed` / `git:changed`. It has a
 
 ---
 
+### `terminal.go`: TerminalService
+
+Runs login shells for the terminal panel, each on its own pseudo-terminal (`terminal_unix.go`, using [creack/pty](https://github.com/creack/pty)).
+
+- `Start(rootID, rel, cols, rows)` checks the folder with `pathguard`, like every other path. `Write`, `Resize`, `Busy` and `Close` do what they say; `Close` hangs up as closing a terminal window does, and forces it after a second.
+- **Output is pulled.** The frontend keeps one `Poll` call open, which returns as soon as any terminal has printed something. That keeps the output in order and at the pace the page can draw it.
+- **Unread output is capped** at 2 MB per terminal by dropping the oldest. The program isn't made to wait, because macOS suspends the page while the window is hidden and a long build has to carry on.
+- `Reset` is called when the page loads: it ends terminals left over from before a reload.
+- `FindFiles` turns paths printed by a program into files in the workspace, for clickable paths.
+- **Not available** in server mode (it would be a remote shell) or on Windows: `terminal_off.go` is compiled instead. To try the panel in a browser on your own machine, build with `-tags server,terminal_in_server` and set `WAILS_SERVER_HOST=127.0.0.1`. Never ship such a build.
+
 ## `internal/`: helpers
 
 | Package | Purpose |

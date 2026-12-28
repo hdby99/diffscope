@@ -24,6 +24,7 @@ export interface OpenFile {
 export interface UIState {
     "sidebarTab": string;
     "sidebarWidth": number;
+    "terminalHeight"?: number;
     "openFiles": OpenFile[] | null;
     "activeFile": FileRef | null;
 

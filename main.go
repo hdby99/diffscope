@@ -99,6 +99,7 @@ func main() {
 	git := services.NewGitService(state)
 	search := services.NewSearchService(state, emit)
 	updates := services.NewUpdateService(st, version)
+	terminals := services.NewTerminalService(state)
 
 	app := application.New(application.Options{
 		Name:        AppName,
@@ -113,6 +114,7 @@ func main() {
 			application.NewService(search),
 			application.NewService(watcher),
 			application.NewService(updates),
+			application.NewService(terminals),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

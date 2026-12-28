@@ -21,6 +21,7 @@
     more: 'M4 8h.01 M8 8h.01 M12 8h.01',
     pencil: 'M10.5 3l2.5 2.5L6 12.5H3.5V10z',
     trash: 'M3 4.5h10 M6 4.5V3h4v1.5 M4.5 4.5l.7 9h5.6l.7-9',
+    terminal: 'M2.8 3h10.4c.4 0 .8.4.8.8v8.4c0 .4-.4.8-.8.8H2.8c-.4 0-.8-.4-.8-.8V3.8c0-.4.4-.8.8-.8z M4.8 6l2 2-2 2 M8.5 10.2h2.7',
     alert: 'M8 2.5l6 11H2z M8 6.5v3 M8 11.5h.01',
     doc: 'M4.5 2h4.8L12 4.7V14H4.5z M9.2 2v2.8H12',
     // Activity-bar icons in the style of VS Code's

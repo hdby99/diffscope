@@ -50,10 +50,11 @@ type Workspace struct {
 
 // UIState is what the window looked like, so it can be restored next time.
 type UIState struct {
-	SidebarTab   string     `json:"sidebarTab"`
-	SidebarWidth int        `json:"sidebarWidth"`
-	OpenFiles    []OpenFile `json:"openFiles"`
-	ActiveFile   *FileRef   `json:"activeFile"`
+	SidebarTab     string     `json:"sidebarTab"`
+	SidebarWidth   int        `json:"sidebarWidth"`
+	TerminalHeight int        `json:"terminalHeight,omitempty"`
+	OpenFiles      []OpenFile `json:"openFiles"`
+	ActiveFile     *FileRef   `json:"activeFile"`
 	// Changes panel: "uncommitted" (default) or "branch", the branch each
 	// repository is compared with (repository folder -> full ref name), and
 	// whether a branch comparison leaves out uncommitted work.
